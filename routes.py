@@ -326,16 +326,13 @@ def search_screenshots():
 def get_processing_status():
     """Check if there are any images still being processed"""
     try:
-        # Count images without extracted text AND description (still processing) for current user
+        # Count images that haven't been processed by AI yet (both fields are None)
+        # Empty strings mean AI processed but found no text/description, which is complete
         processing_images = ScreenshotImage.query.join(ScreenshotFolder).filter(
             ScreenshotFolder.user_id == current_user.id,
-            db.or_(
+            db.and_(
                 ScreenshotImage.extracted_text.is_(None),
-                ScreenshotImage.image_description.is_(None),
-                db.and_(
-                    ScreenshotImage.extracted_text == "",
-                    ScreenshotImage.image_description == ""
-                )
+                ScreenshotImage.image_description.is_(None)
             )
         ).count()
         
