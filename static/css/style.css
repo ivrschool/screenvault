@@ -346,7 +346,20 @@
     box-shadow: 0 4px 8px rgba(0,0,0,0.3);
 }
 
-.search-result-row .download-image-btn:hover {
-    background: var(--bs-primary-rgb) !important;
-    border-color: var(--bs-primary) !important;
+.search-result-row .download-image-btn:hover,
+.search-result-row .download-image-btn:focus,
+.search-result-row .download-image-btn:active {
+    background: #0b5ed7 !important;
+    border-color: #0b5ed7 !important;
+    color: white !important;
+}
+
+/* Override Bootstrap default button hover states */
+.search-result-row .btn-primary:hover,
+.search-result-row .btn-primary:focus,
+.search-result-row .btn-primary:active,
+.search-result-row .btn-primary.active {
+    background: #0b5ed7 !important;
+    border-color: #0b5ed7 !important;
+    color: white !important;
 }
