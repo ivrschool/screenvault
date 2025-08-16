@@ -179,7 +179,8 @@ def upload_folder():
                                     description=image.image_description or "",
                                     folder_name=folder_name,
                                     filename=image.filename,
-                                    folder_path=folder_uuid
+                                    folder_path=folder_uuid,
+                                    user_id=folder_obj.user_id
                                 )
                             except Exception as e:
                                 logging.error(f"Error storing embedding for image {image.id}: {e}")
@@ -302,8 +303,8 @@ def search_screenshots():
             folder_names = [folder.name for folder in folders]
             logging.info(f"Searching in folders: {folder_names}")
         
-        # Perform similarity search
-        results = search_similar_images(query, top_k, folder_names)
+        # Perform similarity search with user isolation
+        results = search_similar_images(query, top_k, folder_names, current_user.id)
         
         return jsonify({
             'success': True,

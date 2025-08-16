@@ -4,6 +4,13 @@
 
 Vision AI is a Flask-based intelligent image analysis and semantic search application. The application allows users to upload multiple images, analyze them using AI for text extraction and content description, and search through their image collections using natural language queries. It features user authentication, drag-and-drop file uploads, AI-powered analysis, semantic search capabilities, and a clean light-themed Bootstrap interface.
 
+## Recent Changes (August 16, 2025)
+
+- Fixed critical security vulnerability: Added user_id isolation to ChromaDB embeddings to prevent cross-user data access
+- Moved processing status message to appear under "Uploaded Folders" section instead of search section
+- Added auto-refresh functionality - folders automatically appear after processing completes without manual refresh
+- Implemented proper user session isolation in both database queries and ChromaDB searches
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.

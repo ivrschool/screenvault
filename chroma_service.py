@@ -33,7 +33,7 @@ def get_embedding(text: str) -> List[float]:
         return []
 
 def store_image_embedding(image_id: str, extracted_text: str, description: str, 
-                         folder_name: str, filename: str, folder_path: str) -> bool:
+                         folder_name: str, filename: str, folder_path: str, user_id: str = None) -> bool:
     """Store image embedding in ChromaDB"""
     try:
         # Combine text and description for embedding
@@ -70,7 +70,8 @@ def store_image_embedding(image_id: str, extracted_text: str, description: str,
                 "filename": filename,
                 "folder_path": folder_path,
                 "extracted_text": extracted_text,
-                "description": description
+                "description": description,
+                "user_id": str(user_id) if user_id else "unknown"
             }],
             ids=[f"image_{image_id}"]
         )
@@ -82,7 +83,7 @@ def store_image_embedding(image_id: str, extracted_text: str, description: str,
         logging.error(f"Error storing embedding for image {image_id}: {e}")
         return False
 
-def search_similar_images(query: str, top_k: int = 5, folder_ids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+def search_similar_images(query: str, top_k: int = 5, folder_ids: Optional[List[str]] = None, user_id: str = None) -> List[Dict[str, Any]]:
     """Search for similar images based on query"""
     try:
         # Generate embedding for query
@@ -90,42 +91,44 @@ def search_similar_images(query: str, top_k: int = 5, folder_ids: Optional[List[
         if not query_embedding:
             return []
         
-        # Search in ChromaDB with optional folder filtering
-        if folder_ids and len(folder_ids) > 0:
-            # Get more results first, then filter by folder names
-            # ChromaDB where clause can be tricky, so we'll filter post-query
-            results = collection.query(
-                query_embeddings=[query_embedding],
-                n_results=top_k * 3,  # Get more to ensure we have enough after filtering
-                include=["distances", "metadatas", "documents"]
-            )
-            
-            # Filter results to only include selected folders
-            if results['metadatas'] and results['metadatas'][0]:
-                filtered_indices = []
-                for i, metadata in enumerate(results['metadatas'][0]):
-                    if metadata.get('folder_name') in folder_ids:
-                        filtered_indices.append(i)
-                        if len(filtered_indices) >= top_k:
-                            break
+        # Search in ChromaDB with user and optional folder filtering
+        # Get more results initially to ensure we have enough after filtering
+        initial_results = top_k * 5  # Get 5x more to ensure enough results after user filtering
+        
+        results = collection.query(
+            query_embeddings=[query_embedding],
+            n_results=initial_results,
+            include=["distances", "metadatas", "documents"]
+        )
+        
+        # Filter results by user_id and optionally by folder names
+        if results['metadatas'] and results['metadatas'][0]:
+            filtered_indices = []
+            for i, metadata in enumerate(results['metadatas'][0]):
+                # Always filter by user_id if provided
+                metadata_user_id = metadata.get('user_id')
+                if user_id and metadata_user_id != str(user_id):
+                    continue
+                    
+                # Filter by folder names if specified
+                if folder_ids and len(folder_ids) > 0:
+                    if metadata.get('folder_name') not in folder_ids:
+                        continue
                 
-                # Reconstruct results with filtered data
-                if filtered_indices:
-                    results['distances'] = [[results['distances'][0][i] for i in filtered_indices]]
-                    results['metadatas'] = [[results['metadatas'][0][i] for i in filtered_indices]]
-                    results['documents'] = [[results['documents'][0][i] for i in filtered_indices]]
-                else:
-                    # No matches in selected folders
-                    results['distances'] = [[]]
-                    results['metadatas'] = [[]]
-                    results['documents'] = [[]]
-        else:
-            # Search all folders
-            results = collection.query(
-                query_embeddings=[query_embedding],
-                n_results=top_k,
-                include=["distances", "metadatas", "documents"]
-            )
+                filtered_indices.append(i)
+                if len(filtered_indices) >= top_k:
+                    break
+            
+            # Reconstruct results with filtered data
+            if filtered_indices:
+                results['distances'] = [[results['distances'][0][i] for i in filtered_indices]]
+                results['metadatas'] = [[results['metadatas'][0][i] for i in filtered_indices]]
+                results['documents'] = [[results['documents'][0][i] for i in filtered_indices]]
+            else:
+                # No matches for user/folders
+                results['distances'] = [[]]
+                results['metadatas'] = [[]]
+                results['documents'] = [[]]
         
         # Format results
         search_results = []
@@ -161,10 +164,10 @@ def search_similar_images(query: str, top_k: int = 5, folder_ids: Optional[List[
         return []
 
 def update_image_embedding(image_id: str, extracted_text: str, description: str,
-                          folder_name: str, filename: str, folder_path: str) -> bool:
+                          folder_name: str, filename: str, folder_path: str, user_id: str = None) -> bool:
     """Update existing image embedding"""
     return store_image_embedding(image_id, extracted_text, description, 
-                                folder_name, filename, folder_path)
+                                folder_name, filename, folder_path, user_id)
 
 def delete_image_embedding(image_id: str) -> bool:
     """Delete image embedding from ChromaDB"""
