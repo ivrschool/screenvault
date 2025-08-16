@@ -124,19 +124,20 @@ def upload_folder():
         
         # Process images with OpenAI in background
         def process_images_with_ai():
-            try:
-                for image in saved_images:
-                    extracted_text, description = extract_text_and_description(image.file_path)
-                    if extracted_text is not None and description is not None:
-                        image.extracted_text = extracted_text
-                        image.image_description = description
-                        db.session.add(image)
-                
-                db.session.commit()
-                logging.info(f"Successfully processed {len(saved_images)} images with AI")
-            except Exception as e:
-                logging.error(f"Error processing images with AI: {e}")
-                db.session.rollback()
+            with app.app_context():
+                try:
+                    for image in saved_images:
+                        extracted_text, description = extract_text_and_description(image.file_path)
+                        if extracted_text is not None and description is not None:
+                            image.extracted_text = extracted_text
+                            image.image_description = description
+                            db.session.add(image)
+                    
+                    db.session.commit()
+                    logging.info(f"Successfully processed {len(saved_images)} images with AI")
+                except Exception as e:
+                    logging.error(f"Error processing images with AI: {e}")
+                    db.session.rollback()
         
         # Start background processing
         threading.Thread(target=process_images_with_ai, daemon=True).start()
