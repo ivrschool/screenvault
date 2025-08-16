@@ -106,7 +106,12 @@ def search_similar_images(query: str, top_k: int = 5) -> List[Dict[str, Any]]:
                 results['documents'][0]
             )):
                 # Convert distance to confidence score (lower distance = higher confidence)
-                confidence_score = max(0, 1 - distance)
+                # ChromaDB cosine distance ranges from 0 to 2, where 0 is identical and 2 is opposite
+                # We'll map this to a percentage where distance 0 = 100% and distance 2 = 0%
+                confidence_score = max(0, (2 - distance) / 2)
+                
+                # Log for debugging
+                logging.info(f"Search result: distance={distance}, confidence={confidence_score}")
                 
                 search_results.append({
                     'image_id': metadata['image_id'],
