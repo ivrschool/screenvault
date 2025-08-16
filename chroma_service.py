@@ -4,7 +4,7 @@ import os
 import json
 import logging
 from openai import OpenAI
-from typing import List, Tuple, Dict, Any
+from typing import List, Tuple, Dict, Any, Optional
 
 # Initialize OpenAI client for embeddings
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
@@ -82,7 +82,7 @@ def store_image_embedding(image_id: str, extracted_text: str, description: str,
         logging.error(f"Error storing embedding for image {image_id}: {e}")
         return False
 
-def search_similar_images(query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+def search_similar_images(query: str, top_k: int = 5, folder_ids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     """Search for similar images based on query"""
     try:
         # Generate embedding for query
@@ -90,12 +90,42 @@ def search_similar_images(query: str, top_k: int = 5) -> List[Dict[str, Any]]:
         if not query_embedding:
             return []
         
-        # Search in ChromaDB
-        results = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=top_k,
-            include=["distances", "metadatas", "documents"]
-        )
+        # Search in ChromaDB with optional folder filtering
+        if folder_ids and len(folder_ids) > 0:
+            # Get more results first, then filter by folder names
+            # ChromaDB where clause can be tricky, so we'll filter post-query
+            results = collection.query(
+                query_embeddings=[query_embedding],
+                n_results=top_k * 3,  # Get more to ensure we have enough after filtering
+                include=["distances", "metadatas", "documents"]
+            )
+            
+            # Filter results to only include selected folders
+            if results['metadatas'] and results['metadatas'][0]:
+                filtered_indices = []
+                for i, metadata in enumerate(results['metadatas'][0]):
+                    if metadata.get('folder_name') in folder_ids:
+                        filtered_indices.append(i)
+                        if len(filtered_indices) >= top_k:
+                            break
+                
+                # Reconstruct results with filtered data
+                if filtered_indices:
+                    results['distances'] = [[results['distances'][0][i] for i in filtered_indices]]
+                    results['metadatas'] = [[results['metadatas'][0][i] for i in filtered_indices]]
+                    results['documents'] = [[results['documents'][0][i] for i in filtered_indices]]
+                else:
+                    # No matches in selected folders
+                    results['distances'] = [[]]
+                    results['metadatas'] = [[]]
+                    results['documents'] = [[]]
+        else:
+            # Search all folders
+            results = collection.query(
+                query_embeddings=[query_embedding],
+                n_results=top_k,
+                include=["distances", "metadatas", "documents"]
+            )
         
         # Format results
         search_results = []
@@ -144,6 +174,28 @@ def delete_image_embedding(image_id: str) -> bool:
         return True
     except Exception as e:
         logging.error(f"Error deleting embedding for image {image_id}: {e}")
+        return False
+
+def delete_folder_embeddings(folder_name: str) -> bool:
+    """Delete all embeddings for a specific folder"""
+    try:
+        # Get all embeddings for this folder
+        existing_embeddings = collection.get(
+            where={"folder_name": folder_name},
+            include=["metadatas"]
+        )
+        
+        if existing_embeddings['ids']:
+            # Delete all embeddings for this folder
+            collection.delete(ids=existing_embeddings['ids'])
+            logging.info(f"Deleted {len(existing_embeddings['ids'])} embeddings for folder {folder_name}")
+            return True
+        else:
+            logging.info(f"No embeddings found for folder {folder_name}")
+            return True
+            
+    except Exception as e:
+        logging.error(f"Error deleting folder embeddings for {folder_name}: {e}")
         return False
 
 def get_collection_stats() -> Dict[str, Any]:

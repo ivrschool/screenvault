@@ -78,12 +78,34 @@
                     </div>
                     <div class="card-body">
                         <form id="searchForm">
-                            <div class="input-group">
-                                <input type="text" class="form-control" id="searchQuery" 
-                                       placeholder="Search your screenshots by content... (e.g., 'code with error', 'login page', 'data visualization')">
-                                <button class="btn btn-primary" type="submit" id="searchBtn">
-                                    <i class="bi bi-search"></i> Search
-                                </button>
+                            <div class="mb-3">
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="searchQuery" 
+                                           placeholder="Search your screenshots by content... (e.g., 'code with error', 'login page', 'data visualization')">
+                                    <button class="btn btn-primary" type="submit" id="searchBtn">
+                                        <i class="bi bi-search"></i> Search
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Folder Selection -->
+                            <div class="mb-2">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <small class="text-muted">
+                                        <i class="bi bi-funnel"></i> Search in specific folders (optional):
+                                    </small>
+                                    <div>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm me-1" id="selectAllFoldersBtn">
+                                            <i class="bi bi-check-square"></i> All
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="clearFoldersBtn">
+                                            <i class="bi bi-square"></i> None
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="folderCheckboxes" class="mt-2 d-flex flex-wrap gap-2">
+                                    <span class="text-muted small">No folders available</span>
+                                </div>
                             </div>
                         </form>
                         

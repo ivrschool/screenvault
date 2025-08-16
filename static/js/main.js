@@ -3,6 +3,7 @@
 class ScreenshotManager {
     constructor() {
         this.selectedFolders = new Set();
+        this.selectedSearchFolders = new Set(); // For search filtering
         this.folders = [];
         this.init();
     }
@@ -45,6 +46,10 @@ class ScreenshotManager {
         
         // Search form
         document.getElementById('searchForm').addEventListener('submit', (e) => this.handleSearch(e));
+        
+        // Search folder selection buttons
+        document.getElementById('selectAllFoldersBtn').addEventListener('click', () => this.selectAllSearchFolders());
+        document.getElementById('clearFoldersBtn').addEventListener('click', () => this.clearSearchFolders());
     }
 
     handleFileSelect(e) {
@@ -189,6 +194,7 @@ class ScreenshotManager {
             if (result.success) {
                 this.folders = result.folders;
                 this.renderFolders();
+                this.updateSearchFolderOptions(); // Update search folder checkboxes
             } else {
                 this.showAlert('Failed to load folders', 'danger');
             }
@@ -651,12 +657,20 @@ class ScreenshotManager {
             searchBtn.disabled = true;
             searchBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Searching...';
             
+            // Get selected folder IDs for filtering
+            const selectedFolderIds = this.selectedSearchFolders.size > 0 ? 
+                Array.from(this.selectedSearchFolders) : null;
+            
             const response = await fetch('/api/search', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ query: query, top_k: 5 })
+                body: JSON.stringify({ 
+                    query: query, 
+                    top_k: 5,
+                    folder_ids: selectedFolderIds
+                })
             });
             
             const result = await response.json();
@@ -805,6 +819,79 @@ class ScreenshotManager {
                 </td>
             </tr>
         `;
+    }
+
+    updateSearchFolderOptions() {
+        const container = document.getElementById('folderCheckboxes');
+        
+        if (this.folders.length === 0) {
+            container.innerHTML = '<span class="text-muted small">No folders available</span>';
+            return;
+        }
+        
+        const checkboxesHtml = this.folders.map(folder => `
+            <div class="form-check form-check-inline">
+                <input class="form-check-input search-folder-checkbox" type="checkbox" 
+                       id="searchFolder_${folder.id}" value="${folder.id}"
+                       onchange="screenshotManager.toggleSearchFolder(${folder.id})">
+                <label class="form-check-label" for="searchFolder_${folder.id}">
+                    <small>${this.escapeHtml(folder.name)} (${folder.image_count})</small>
+                </label>
+            </div>
+        `).join('');
+        
+        container.innerHTML = checkboxesHtml;
+    }
+    
+    toggleSearchFolder(folderId) {
+        if (this.selectedSearchFolders.has(folderId)) {
+            this.selectedSearchFolders.delete(folderId);
+        } else {
+            this.selectedSearchFolders.add(folderId);
+        }
+        
+        this.updateSearchFolderButtons();
+    }
+    
+    selectAllSearchFolders() {
+        this.selectedSearchFolders.clear();
+        this.folders.forEach(folder => this.selectedSearchFolders.add(folder.id));
+        
+        // Update all checkboxes
+        document.querySelectorAll('.search-folder-checkbox').forEach(checkbox => {
+            checkbox.checked = true;
+        });
+        
+        this.updateSearchFolderButtons();
+    }
+    
+    clearSearchFolders() {
+        this.selectedSearchFolders.clear();
+        
+        // Update all checkboxes
+        document.querySelectorAll('.search-folder-checkbox').forEach(checkbox => {
+            checkbox.checked = false;
+        });
+        
+        this.updateSearchFolderButtons();
+    }
+    
+    updateSearchFolderButtons() {
+        const selectAllBtn = document.getElementById('selectAllFoldersBtn');
+        const clearBtn = document.getElementById('clearFoldersBtn');
+        
+        if (this.selectedSearchFolders.size === this.folders.length && this.folders.length > 0) {
+            selectAllBtn.innerHTML = '<i class="bi bi-check-square-fill"></i> All';
+        } else {
+            selectAllBtn.innerHTML = '<i class="bi bi-check-square"></i> All';
+        }
+        
+        // Show selected count
+        if (this.selectedSearchFolders.size > 0) {
+            clearBtn.innerHTML = `<i class="bi bi-square"></i> None (${this.selectedSearchFolders.size} selected)`;
+        } else {
+            clearBtn.innerHTML = '<i class="bi bi-square"></i> None';
+        }
     }
 
     escapeHtml(text) {

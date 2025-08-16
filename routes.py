@@ -6,7 +6,7 @@ from PIL import Image
 from app import app, db
 from models import ScreenshotFolder, ScreenshotImage
 from openai_service import extract_text_and_description
-from chroma_service import store_image_embedding, search_similar_images, get_collection_stats
+from chroma_service import store_image_embedding, search_similar_images, get_collection_stats, delete_folder_embeddings
 import logging
 import threading
 
@@ -203,6 +203,10 @@ def delete_folder(folder_id):
     """Delete a specific folder and its images"""
     try:
         folder = ScreenshotFolder.query.get_or_404(folder_id)
+        folder_name = folder.name
+        
+        # Delete embeddings from ChromaDB first
+        delete_folder_embeddings(folder_name)
         
         # Delete physical files
         if os.path.exists(folder.path):
@@ -215,7 +219,7 @@ def delete_folder(folder_id):
         db.session.delete(folder)
         db.session.commit()
         
-        return jsonify({'success': True, 'message': 'Folder deleted successfully'})
+        return jsonify({'success': True, 'message': 'Folder and all associated data deleted successfully'})
         
     except Exception as e:
         db.session.rollback()
@@ -237,6 +241,9 @@ def delete_multiple_folders():
         
         for folder in folders:
             try:
+                # Delete embeddings from ChromaDB first
+                delete_folder_embeddings(folder.name)
+                
                 # Delete physical files
                 if os.path.exists(folder.path):
                     for image in folder.images:
@@ -271,18 +278,27 @@ def search_screenshots():
         data = request.get_json()
         query = data.get('query', '').strip()
         top_k = data.get('top_k', 5)
+        folder_ids = data.get('folder_ids', None)  # List of folder IDs to search in
         
         if not query:
             return jsonify({'success': False, 'error': 'Query is required'}), 400
         
+        # Convert folder IDs to folder names if provided
+        folder_names = None
+        if folder_ids:
+            folders = ScreenshotFolder.query.filter(ScreenshotFolder.id.in_(folder_ids)).all()
+            folder_names = [folder.name for folder in folders]
+            logging.info(f"Searching in folders: {folder_names}")
+        
         # Perform similarity search
-        results = search_similar_images(query, top_k)
+        results = search_similar_images(query, top_k, folder_names)
         
         return jsonify({
             'success': True,
             'query': query,
             'results': results,
-            'total_results': len(results)
+            'total_results': len(results),
+            'filtered_folders': folder_names
         })
         
     except Exception as e:
