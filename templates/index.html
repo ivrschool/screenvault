@@ -109,6 +109,16 @@
                         </div>
                     </div>
                     <div class="card-body">
+                        <!-- Processing Status Message -->
+                        <div id="processingStatus" class="alert alert-info" style="display: none;">
+                            <div class="d-flex align-items-center">
+                                <div class="spinner-border spinner-border-sm me-2" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <span>Processing images and generating embeddings... Please wait.</span>
+                            </div>
+                        </div>
+                        
                         <div id="foldersContainer">
                             <div class="text-center text-muted py-5" id="emptyState">
                                 <i class="bi bi-folder-x display-1"></i>
@@ -173,15 +183,6 @@
                         </h5>
                     </div>
                     <div class="card-body">
-                        <!-- Processing Status Message -->
-                        <div id="processingStatus" class="alert alert-info" style="display: none;">
-                            <div class="d-flex align-items-center">
-                                <div class="spinner-border spinner-border-sm me-2" role="status">
-                                    <span class="visually-hidden">Loading...</span>
-                                </div>
-                                <span>Processing images and generating embeddings... Please wait before searching.</span>
-                            </div>
-                        </div>
                         
                         <form id="searchForm">
                             <div class="mb-3">

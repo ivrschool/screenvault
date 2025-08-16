@@ -1059,6 +1059,12 @@ class ScreenshotManager {
             // Stop checking if processing is complete
             if (!status.is_processing && this.processingCheckInterval) {
                 this.stopProcessingStatusCheck();
+                
+                // Auto-refresh folders when processing completes
+                this.loadFolders();
+                this.loadTableData();
+                
+                console.log('Processing completed - folders and table data refreshed');
             }
         }
     }
