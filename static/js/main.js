@@ -874,7 +874,7 @@ class ScreenshotManager {
                     <span class="badge bg-${confidenceClass} confidence-score">${confidencePercent}%</span>
                 </div>
                 <div class="search-result-row-actions">
-                    <button class="btn btn-sm btn-outline-primary download-image-btn" 
+                    <button class="btn btn-sm btn-primary download-image-btn" 
                             onclick="screenshotManager.downloadImage('${result.folder_path}', '${result.filename}')"
                             title="Download Image">
                         <i class="bi bi-download"></i>

@@ -321,7 +321,19 @@
     transition: opacity 0.2s ease, transform 0.2s ease;
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
     backdrop-filter: blur(10px);
+}
+
+/* Card view download buttons */
+.search-result-card .download-image-btn {
     background: rgba(13, 110, 253, 0.9) !important;
+}
+
+/* Row view download buttons - more visible styling */
+.search-result-row .download-image-btn {
+    background: var(--bs-primary) !important;
+    border-color: var(--bs-primary) !important;
+    color: white !important;
+    opacity: 0.8;
 }
 
 .search-result-card:hover .download-image-btn,
@@ -332,4 +344,9 @@
 .download-image-btn:hover {
     transform: scale(1.1);
     box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+}
+
+.search-result-row .download-image-btn:hover {
+    background: var(--bs-primary-rgb) !important;
+    border-color: var(--bs-primary) !important;
 }
