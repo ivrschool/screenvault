@@ -123,41 +123,66 @@ def upload_folder():
         folder.image_count = len(saved_images)
         db.session.commit()
         
+        # Store image IDs for background processing (avoid passing SQLAlchemy objects between threads)
+        image_ids = []
+        for image in saved_images:
+            image_ids.append(image.id)
+        
+        folder_id = folder.id
+        folder_name = folder.name
+        folder_path_for_bg = folder.path
+        
         # Process images with OpenAI in background
         def process_images_with_ai():
             with app.app_context():
                 try:
-                    # First, commit the images to get their IDs
-                    db.session.commit()
+                    # Re-query images in this thread's session
+                    images = ScreenshotImage.query.filter(ScreenshotImage.id.in_(image_ids)).all()
+                    folder_obj = ScreenshotFolder.query.get(folder_id)
                     
-                    # Then process AI analysis and embeddings
-                    for image in saved_images:
-                        extracted_text, description = extract_text_and_description(image.file_path)
-                        if extracted_text is not None and description is not None:
-                            image.extracted_text = extracted_text
-                            image.image_description = description
-                            db.session.add(image)
+                    if not images or not folder_obj:
+                        logging.error("Could not find images or folder for AI processing")
+                        return
+                    
+                    # Process AI analysis
+                    for image in images:
+                        try:
+                            extracted_text, description = extract_text_and_description(image.file_path)
+                            if extracted_text is not None and description is not None:
+                                image.extracted_text = extracted_text
+                                image.image_description = description
+                                db.session.add(image)
+                        except Exception as e:
+                            logging.error(f"Error processing image {image.id}: {e}")
+                            continue
                     
                     # Commit the AI analysis results
                     db.session.commit()
                     
-                    # Now store embeddings with the committed image IDs
-                    folder_uuid = folder.path.split('/')[-1]
-                    for image in saved_images:
+                    # Now store embeddings with the committed results
+                    folder_uuid = folder_path_for_bg.split('/')[-1]
+                    for image in images:
                         if image.extracted_text or image.image_description:
-                            store_image_embedding(
-                                image_id=image.id,
-                                extracted_text=image.extracted_text or "",
-                                description=image.image_description or "",
-                                folder_name=folder.name,
-                                filename=image.filename,
-                                folder_path=folder_uuid
-                            )
+                            try:
+                                store_image_embedding(
+                                    image_id=image.id,
+                                    extracted_text=image.extracted_text or "",
+                                    description=image.image_description or "",
+                                    folder_name=folder_name,
+                                    filename=image.filename,
+                                    folder_path=folder_uuid
+                                )
+                            except Exception as e:
+                                logging.error(f"Error storing embedding for image {image.id}: {e}")
+                                continue
                     
-                    logging.info(f"Successfully processed {len(saved_images)} images with AI and stored embeddings")
+                    logging.info(f"Successfully processed {len(images)} images with AI and stored embeddings")
                 except Exception as e:
                     logging.error(f"Error processing images with AI: {e}")
-                    db.session.rollback()
+                    try:
+                        db.session.rollback()
+                    except:
+                        pass
         
         # Start background processing
         threading.Thread(target=process_images_with_ai, daemon=True).start()
