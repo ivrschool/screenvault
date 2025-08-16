@@ -628,16 +628,25 @@ class ScreenshotManager {
     async loadTableData() {
         try {
             const response = await fetch('/api/folders');
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
             const result = await response.json();
             
             if (result.success) {
+                this.folders = result.folders; // Update the folders data
                 this.renderTable(result.folders);
+                console.log('Table data loaded successfully');
             } else {
+                console.error('Load table data failed:', result.error);
                 this.showAlert('Failed to load table data', 'danger');
             }
         } catch (error) {
             console.error('Load table data error:', error);
-            this.showAlert('Failed to load table data: ' + error.message, 'danger');
+            // Don't show user alert for network errors during auto-refresh
+            // this.showAlert('Failed to load table data: ' + error.message, 'danger');
         }
     }
     
@@ -1119,9 +1128,28 @@ class ScreenshotManager {
             if (!status.is_processing && this.processingCheckInterval) {
                 this.stopProcessingStatusCheck();
                 
-                // Auto-refresh folders when processing completes
-                this.loadFolders();
-                this.loadTableData();
+                // Add a small delay to ensure database updates are complete, then refresh
+                setTimeout(() => {
+                    console.log('Processing completed - refreshing data...');
+                    this.loadFolders();
+                    this.loadTableData();
+                    
+                    // Force refresh the current view after a bit more delay
+                    setTimeout(() => {
+                        const tableViewSection = document.getElementById('tableViewSection');
+                        const folderViewSection = document.getElementById('folderViewSection');
+                        
+                        if (tableViewSection.style.display !== 'none') {
+                            this.loadTableData();
+                            console.log('Forced table view refresh');
+                        }
+                        
+                        if (folderViewSection.style.display !== 'none') {
+                            this.loadFolders();
+                            console.log('Forced folder view refresh');
+                        }
+                    }, 1000);
+                }, 500);
                 
                 console.log('Processing completed - folders and table data refreshed');
             }
