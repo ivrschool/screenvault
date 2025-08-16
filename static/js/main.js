@@ -221,6 +221,7 @@ class ScreenshotManager {
                 this.folders = result.folders;
                 this.renderFolders();
                 this.updateSearchFolderOptions(); // Update search folder checkboxes
+                this.updateSearchFolderButtons(); // Initialize search button state
             } else {
                 this.showAlert('Failed to load folders', 'danger');
             }
@@ -686,6 +687,12 @@ class ScreenshotManager {
             return;
         }
         
+        // Check if at least one folder is selected
+        if (this.selectedSearchFolders.size === 0) {
+            this.showAlert('Please select at least one folder to search in', 'warning');
+            return;
+        }
+        
         const searchBtn = document.getElementById('searchBtn');
         const originalBtnText = searchBtn.innerHTML;
         
@@ -694,9 +701,8 @@ class ScreenshotManager {
             searchBtn.disabled = true;
             searchBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Searching...';
             
-            // Get selected folder IDs for filtering
-            const selectedFolderIds = this.selectedSearchFolders.size > 0 ? 
-                Array.from(this.selectedSearchFolders) : null;
+            // Get selected folder IDs for filtering (we know there's at least one from validation above)
+            const selectedFolderIds = Array.from(this.selectedSearchFolders);
             
             const response = await fetch('/api/search', {
                 method: 'POST',
@@ -978,6 +984,7 @@ class ScreenshotManager {
     updateSearchFolderButtons() {
         const selectAllBtn = document.getElementById('selectAllFoldersBtn');
         const clearBtn = document.getElementById('clearFoldersBtn');
+        const searchBtn = document.getElementById('searchBtn');
         
         if (this.selectedSearchFolders.size === this.folders.length && this.folders.length > 0) {
             selectAllBtn.innerHTML = '<i class="bi bi-check-square-fill"></i> All';
@@ -990,6 +997,21 @@ class ScreenshotManager {
             clearBtn.innerHTML = `<i class="bi bi-square"></i> None (${this.selectedSearchFolders.size} selected)`;
         } else {
             clearBtn.innerHTML = '<i class="bi bi-square"></i> None';
+        }
+        
+        // Update search button state based on folder selection
+        if (searchBtn) {
+            if (this.selectedSearchFolders.size === 0) {
+                searchBtn.disabled = true;
+                searchBtn.innerHTML = '<i class="bi bi-search"></i> Select folders first';
+                searchBtn.classList.add('btn-secondary');
+                searchBtn.classList.remove('btn-primary');
+            } else if (!this.isProcessing) {
+                searchBtn.disabled = false;
+                searchBtn.innerHTML = '<i class="bi bi-search"></i> Search';
+                searchBtn.classList.add('btn-primary');
+                searchBtn.classList.remove('btn-secondary');
+            }
         }
     }
 
