@@ -309,3 +309,27 @@
 .images-grid::-webkit-scrollbar-thumb:hover {
     background: var(--bs-gray-500);
 }
+
+/* Download buttons for search results */
+.search-result-row-actions {
+    flex-shrink: 0;
+    margin-left: 0.5rem;
+}
+
+.download-image-btn {
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    backdrop-filter: blur(10px);
+    background: rgba(13, 110, 253, 0.9) !important;
+}
+
+.search-result-card:hover .download-image-btn,
+.search-result-row:hover .download-image-btn {
+    opacity: 1;
+}
+
+.download-image-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+}

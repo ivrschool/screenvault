@@ -740,9 +740,9 @@ class ScreenshotManager {
         const containerDiv = document.getElementById('searchResultsContainer');
         
         titleDiv.textContent = `Results for: "${searchResult.query}"`;
-        statsDiv.textContent = `Found ${searchResult.total_results} matches`;
         
         if (searchResult.results.length === 0) {
+            statsDiv.innerHTML = `Found ${searchResult.total_results} matches`;
             containerDiv.innerHTML = `
                 <div class="col-12">
                     <div class="text-center text-muted py-4">
@@ -753,6 +753,13 @@ class ScreenshotManager {
                 </div>
             `;
         } else {
+            // Add download all button to stats
+            statsDiv.innerHTML = `
+                Found ${searchResult.total_results} matches
+                <button class="btn btn-sm btn-success ms-3" onclick="screenshotManager.downloadAllResults('${searchResult.query}')">
+                    <i class="bi bi-download"></i> Download All Results
+                </button>
+            `;
             this.renderSearchResults(searchResult.results);
         }
         
@@ -802,16 +809,25 @@ class ScreenshotManager {
         
         return `
             <div class="col-md-6 col-lg-4 mb-3">
-                <div class="card h-100 search-result-card view-image-btn" 
-                     data-filename="${result.filename}"
-                     data-original-filename="${this.escapeHtml(result.filename)}"
-                     data-folder-uuid="${result.folder_path}"
-                     data-extracted-text="${this.escapeHtml(result.extracted_text)}"
-                     data-image-description="${this.escapeHtml(result.description)}" 
-                     style="cursor: pointer;">
-                    <img src="/uploads/${result.folder_path}/${result.filename}" 
-                         class="card-img-top search-result-image" 
-                         alt="${this.escapeHtml(result.filename)}">
+                <div class="card h-100 search-result-card">
+                    <div class="position-relative">
+                        <img src="/uploads/${result.folder_path}/${result.filename}" 
+                             class="card-img-top search-result-image view-image-btn" 
+                             alt="${this.escapeHtml(result.filename)}"
+                             data-filename="${result.filename}"
+                             data-original-filename="${this.escapeHtml(result.filename)}"
+                             data-folder-uuid="${result.folder_path}"
+                             data-extracted-text="${this.escapeHtml(result.extracted_text)}"
+                             data-image-description="${this.escapeHtml(result.description)}"
+                             style="cursor: pointer;">
+                        <div class="position-absolute top-0 end-0 p-2">
+                            <button class="btn btn-sm btn-primary download-image-btn" 
+                                    onclick="screenshotManager.downloadImage('${result.folder_path}', '${result.filename}')"
+                                    title="Download Image">
+                                <i class="bi bi-download"></i>
+                            </button>
+                        </div>
+                    </div>
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
@@ -831,21 +847,29 @@ class ScreenshotManager {
         const confidenceClass = confidencePercent > 70 ? 'success' : (confidencePercent > 40 ? 'warning' : 'secondary');
         
         return `
-            <div class="search-result-row view-image-btn" style="cursor: pointer;" 
-                 data-filename="${result.filename}"
-                 data-original-filename="${this.escapeHtml(result.filename)}"
-                 data-folder-uuid="${result.folder_path}"
-                 data-extracted-text="${this.escapeHtml(result.extracted_text)}"
-                 data-image-description="${this.escapeHtml(result.description)}">
+            <div class="search-result-row d-flex align-items-center">
                 <img src="/uploads/${result.folder_path}/${result.filename}" 
-                     class="search-result-row-image" 
-                     alt="${this.escapeHtml(result.filename)}">
-                <div class="search-result-row-info">
+                     class="search-result-row-image view-image-btn" 
+                     alt="${this.escapeHtml(result.filename)}"
+                     data-filename="${result.filename}"
+                     data-original-filename="${this.escapeHtml(result.filename)}"
+                     data-folder-uuid="${result.folder_path}"
+                     data-extracted-text="${this.escapeHtml(result.extracted_text)}"
+                     data-image-description="${this.escapeHtml(result.description)}"
+                     style="cursor: pointer;">
+                <div class="search-result-row-info flex-grow-1">
                     <div class="search-result-row-title">${this.escapeHtml(result.folder_name)}</div>
                     <div class="search-result-row-filename">${this.escapeHtml(result.filename)}</div>
                 </div>
-                <div class="search-result-row-confidence">
+                <div class="search-result-row-confidence me-2">
                     <span class="badge bg-${confidenceClass} confidence-score">${confidencePercent}%</span>
+                </div>
+                <div class="search-result-row-actions">
+                    <button class="btn btn-sm btn-outline-primary download-image-btn" 
+                            onclick="screenshotManager.downloadImage('${result.folder_path}', '${result.filename}')"
+                            title="Download Image">
+                        <i class="bi bi-download"></i>
+                    </button>
                 </div>
             </div>
         `;
@@ -1101,6 +1125,76 @@ class ScreenshotManager {
     escapeForJs(text) {
         if (!text) return '';
         return text.replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+    }
+
+    downloadImage(folderUuid, filename) {
+        // Create a download link and trigger it
+        const downloadUrl = `/api/download/image/${folderUuid}/${filename}`;
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = '';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    async downloadAllResults(query) {
+        if (!this.currentSearchResults || this.currentSearchResults.length === 0) {
+            this.showAlert('No search results to download', 'warning');
+            return;
+        }
+
+        try {
+            // Prepare image data for download
+            const imageData = this.currentSearchResults.map(result => ({
+                folder_uuid: result.folder_path,
+                filename: result.filename,
+                original_filename: result.filename
+            }));
+
+            const response = await fetch('/api/download/search-results', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    images: imageData,
+                    query: query
+                })
+            });
+
+            if (response.ok) {
+                // Trigger download
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                
+                // Extract filename from Content-Disposition header if available
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = `${query.slice(0, 50)}-results.zip`;
+                if (contentDisposition) {
+                    const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                    if (filenameMatch) {
+                        filename = filenameMatch[1].replace(/['"]/g, '');
+                    }
+                }
+                
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(url);
+                
+                this.showAlert(`Downloaded ${imageData.length} images as ZIP file`, 'success');
+            } else {
+                const result = await response.json();
+                this.showAlert(result.error || 'Failed to create download', 'danger');
+            }
+        } catch (error) {
+            console.error('Download error:', error);
+            this.showAlert('Failed to download results: ' + error.message, 'danger');
+        }
     }
 }
 

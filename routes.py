@@ -1,6 +1,8 @@
 import os
 import uuid
-from flask import render_template, request, jsonify, send_from_directory, abort
+import zipfile
+import tempfile
+from flask import render_template, request, jsonify, send_from_directory, abort, send_file
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from PIL import Image
@@ -410,6 +412,106 @@ def uploaded_file(filename):
     except Exception as e:
         logging.error(f"Error serving file: {e}")
         abort(404)
+
+@app.route('/api/download/image/<folder_uuid>/<filename>')
+@login_required
+def download_image(folder_uuid, filename):
+    """Download a single image"""
+    try:
+        # Verify the folder belongs to the current user
+        folder = ScreenshotFolder.query.filter_by(path=f"uploads/{folder_uuid}", user_id=current_user.id).first_or_404()
+        
+        # Verify the image exists in this folder
+        image = ScreenshotImage.query.filter_by(folder_id=folder.id, filename=filename).first_or_404()
+        
+        file_path = image.file_path
+        if not os.path.exists(file_path):
+            abort(404)
+        
+        # Use original filename for download
+        return send_file(
+            file_path,
+            as_attachment=True,
+            download_name=image.original_filename,
+            mimetype='application/octet-stream'
+        )
+        
+    except Exception as e:
+        logging.error(f"Error downloading image: {e}")
+        abort(404)
+
+@app.route('/api/download/search-results', methods=['POST'])
+@login_required
+def download_search_results():
+    """Download search results as a ZIP file"""
+    try:
+        data = request.get_json()
+        image_files = data.get('images', [])
+        query = data.get('query', 'search-results')
+        
+        if not image_files:
+            return jsonify({'success': False, 'error': 'No images to download'}), 400
+        
+        # Create a temporary file for the ZIP
+        temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.zip')
+        temp_path = temp_file.name
+        temp_file.close()
+        
+        try:
+            with zipfile.ZipFile(temp_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+                for img_data in image_files:
+                    folder_uuid = img_data.get('folder_uuid')
+                    filename = img_data.get('filename')
+                    original_filename = img_data.get('original_filename', filename)
+                    
+                    if not folder_uuid or not filename:
+                        continue
+                    
+                    # Verify the folder belongs to the current user
+                    folder = ScreenshotFolder.query.filter_by(path=f"uploads/{folder_uuid}", user_id=current_user.id).first()
+                    if not folder:
+                        continue
+                    
+                    # Verify the image exists
+                    image = ScreenshotImage.query.filter_by(folder_id=folder.id, filename=filename).first()
+                    if not image or not os.path.exists(image.file_path):
+                        continue
+                    
+                    # Add file to ZIP with folder structure
+                    archive_name = f"{folder.name}/{original_filename}"
+                    zipf.write(image.file_path, archive_name)
+            
+            # Clean filename for download
+            safe_query = "".join(c for c in query if c.isalnum() or c in (' ', '-', '_')).rstrip()
+            download_filename = f"{safe_query[:50]}-results.zip"
+            
+            def remove_temp_file():
+                try:
+                    os.unlink(temp_path)
+                except:
+                    pass
+            
+            # Schedule cleanup after sending file
+            threading.Timer(30.0, remove_temp_file).start()
+            
+            return send_file(
+                temp_path,
+                as_attachment=True,
+                download_name=download_filename,
+                mimetype='application/zip'
+            )
+            
+        except Exception as e:
+            # Clean up temp file on error
+            try:
+                os.unlink(temp_path)
+            except:
+                pass
+            raise e
+            
+    except Exception as e:
+        logging.error(f"Error creating ZIP download: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.errorhandler(404)
 def not_found_error(error):
