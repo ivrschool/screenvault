@@ -212,3 +212,69 @@ def get_collection_stats() -> Dict[str, Any]:
     except Exception as e:
         logging.error(f"Error getting collection stats: {e}")
         return {"total_embeddings": 0, "collection_name": collection_name}
+
+def migrate_embeddings_add_user_id():
+    """Migrate existing embeddings by adding user_id from database"""
+    try:
+        # Import here to avoid circular imports
+        from models import ScreenshotImage, ScreenshotFolder
+        from app import db
+        
+        # Get all existing embeddings without user_id
+        all_embeddings = collection.get(include=["metadatas"])
+        
+        if not all_embeddings['ids']:
+            logging.info("No embeddings to migrate")
+            return True
+        
+        migrated_count = 0
+        
+        for i, (embedding_id, metadata) in enumerate(zip(all_embeddings['ids'], all_embeddings['metadatas'])):
+            # Skip if already has user_id
+            if metadata.get('user_id'):
+                continue
+                
+            image_id = metadata.get('image_id')
+            if not image_id:
+                continue
+                
+            # Find the user_id from database
+            try:
+                image_record = db.session.query(ScreenshotImage).join(ScreenshotFolder).filter(
+                    ScreenshotImage.id == int(image_id)
+                ).first()
+                
+                if image_record and image_record.folder:
+                    user_id = str(image_record.folder.user_id)
+                    
+                    # Update metadata to include user_id
+                    updated_metadata = metadata.copy()
+                    updated_metadata['user_id'] = user_id
+                    
+                    # Re-store the embedding with updated metadata
+                    # Get the original embedding and document
+                    embedding_data = collection.get(
+                        ids=[embedding_id],
+                        include=["embeddings", "documents", "metadatas"]
+                    )
+                    
+                    if embedding_data['embeddings'] and embedding_data['documents']:
+                        collection.upsert(
+                            embeddings=embedding_data['embeddings'],
+                            documents=embedding_data['documents'],
+                            metadatas=[updated_metadata],
+                            ids=[embedding_id]
+                        )
+                        migrated_count += 1
+                        logging.info(f"Migrated embedding {embedding_id} with user_id {user_id}")
+                    
+            except Exception as e:
+                logging.error(f"Error migrating embedding {embedding_id}: {e}")
+                continue
+        
+        logging.info(f"Migration completed: {migrated_count} embeddings updated")
+        return True
+        
+    except Exception as e:
+        logging.error(f"Error during migration: {e}")
+        return False

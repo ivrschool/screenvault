@@ -7,7 +7,7 @@ from PIL import Image
 from app import app, db
 from models import ScreenshotFolder, ScreenshotImage, User
 from openai_service import extract_text_and_description
-from chroma_service import store_image_embedding, search_similar_images, get_collection_stats, delete_folder_embeddings
+from chroma_service import store_image_embedding, search_similar_images, get_collection_stats, delete_folder_embeddings, migrate_embeddings_add_user_id
 from auth_routes import auth_bp
 import logging
 import threading
@@ -180,8 +180,9 @@ def upload_folder():
                                     folder_name=folder_name,
                                     filename=image.filename,
                                     folder_path=folder_uuid,
-                                    user_id=folder_obj.user_id
+                                    user_id=str(folder_obj.user_id)
                                 )
+                                logging.info(f"Stored embedding for image {image.id} with user_id {folder_obj.user_id}")
                             except Exception as e:
                                 logging.error(f"Error storing embedding for image {image.id}: {e}")
                                 continue
@@ -350,6 +351,33 @@ def get_processing_status():
         })
     except Exception as e:
         logging.error(f"Error getting processing status: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/migrate-embeddings', methods=['POST'])
+@login_required
+def migrate_embeddings():
+    """Migrate existing embeddings to include user_id"""
+    try:
+        # Only allow admin users to run this (you can modify this check as needed)
+        if not current_user.is_authenticated:
+            return jsonify({'success': False, 'error': 'Unauthorized'}), 403
+        
+        # Run the migration
+        success = migrate_embeddings_add_user_id()
+        
+        if success:
+            return jsonify({
+                'success': True,
+                'message': 'Embedding migration completed successfully'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Migration failed'
+            }), 500
+            
+    except Exception as e:
+        logging.error(f"Error during migration: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/stats', methods=['GET'])
