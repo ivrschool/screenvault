@@ -709,7 +709,7 @@ class ScreenshotManager {
     }
     
     displaySearchResults(searchResult) {
-        const resultsDiv = document.getElementById('searchResults');
+        const resultsDiv = document.getElementById('searchResultsSection');
         const titleDiv = document.getElementById('searchResultsTitle');
         const statsDiv = document.getElementById('searchStats');
         const containerDiv = document.getElementById('searchResultsContainer');
@@ -750,7 +750,7 @@ class ScreenshotManager {
         }
         
         // Re-render current search results if they exist
-        const resultsDiv = document.getElementById('searchResults');
+        const resultsDiv = document.getElementById('searchResultsSection');
         if (resultsDiv.style.display !== 'none' && this.currentSearchResults) {
             this.renderSearchResults(this.currentSearchResults);
         }
