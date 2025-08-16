@@ -1,8 +1,8 @@
-# Screenshot Manager
+# Vision AI
 
 ## Overview
 
-Screenshot Manager is a Flask-based web application for uploading, organizing, and managing screenshot collections. The application allows users to upload multiple images in folders, view them in an organized gallery format, and manage their screenshot collections through a web interface. It features drag-and-drop file uploads, folder-based organization, and a responsive Bootstrap-themed interface.
+Vision AI is a Flask-based intelligent image analysis and semantic search application. The application allows users to upload multiple images, analyze them using AI for text extraction and content description, and search through their image collections using natural language queries. It features user authentication, drag-and-drop file uploads, AI-powered analysis, semantic search capabilities, and a clean light-themed Bootstrap interface.
 
 ## User Preferences
 

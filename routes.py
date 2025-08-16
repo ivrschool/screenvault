@@ -1,12 +1,14 @@
 import os
 import uuid
 from flask import render_template, request, jsonify, send_from_directory, abort
+from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from PIL import Image
 from app import app, db
-from models import ScreenshotFolder, ScreenshotImage
+from models import ScreenshotFolder, ScreenshotImage, User
 from openai_service import extract_text_and_description
 from chroma_service import store_image_embedding, search_similar_images, get_collection_stats, delete_folder_embeddings
+from auth_routes import auth_bp
 import logging
 import threading
 
@@ -27,16 +29,21 @@ def is_valid_image(file_path):
     except Exception:
         return False
 
+# Register auth blueprint
+app.register_blueprint(auth_bp)
+
 @app.route('/')
+@login_required
 def index():
-    """Main page"""
+    """Main page for logged-in users"""
     return render_template('index.html')
 
 @app.route('/api/folders', methods=['GET'])
+@login_required
 def get_folders():
-    """Get all uploaded folders"""
+    """Get all uploaded folders for current user"""
     try:
-        folders = ScreenshotFolder.query.order_by(ScreenshotFolder.created_at.desc()).all()
+        folders = ScreenshotFolder.query.filter_by(user_id=current_user.id).order_by(ScreenshotFolder.created_at.desc()).all()
         return jsonify({
             'success': True,
             'folders': [folder.to_dict() for folder in folders]
@@ -46,6 +53,7 @@ def get_folders():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/upload', methods=['POST'])
+@login_required
 def upload_folder():
     """Upload folder with screenshots"""
     try:
@@ -76,6 +84,7 @@ def upload_folder():
         folder.name = folder_name
         folder.path = folder_path
         folder.image_count = 0
+        folder.user_id = current_user.id
         db.session.add(folder)
         db.session.flush()  # Get the folder ID
         
@@ -199,10 +208,11 @@ def upload_folder():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/folders/<int:folder_id>', methods=['DELETE'])
+@login_required
 def delete_folder(folder_id):
     """Delete a specific folder and its images"""
     try:
-        folder = ScreenshotFolder.query.get_or_404(folder_id)
+        folder = ScreenshotFolder.query.filter_by(id=folder_id, user_id=current_user.id).first_or_404()
         folder_name = folder.name
         
         # Delete embeddings from ChromaDB first
@@ -227,6 +237,7 @@ def delete_folder(folder_id):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/folders/delete-multiple', methods=['POST'])
+@login_required
 def delete_multiple_folders():
     """Delete multiple folders"""
     try:
@@ -236,7 +247,7 @@ def delete_multiple_folders():
         if not folder_ids:
             return jsonify({'success': False, 'error': 'No folder IDs provided'}), 400
         
-        folders = ScreenshotFolder.query.filter(ScreenshotFolder.id.in_(folder_ids)).all()
+        folders = ScreenshotFolder.query.filter(ScreenshotFolder.id.in_(folder_ids), ScreenshotFolder.user_id == current_user.id).all()
         deleted_count = 0
         
         for folder in folders:
@@ -272,6 +283,7 @@ def delete_multiple_folders():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/search', methods=['POST'])
+@login_required
 def search_screenshots():
     """Search screenshots using semantic similarity"""
     try:
@@ -286,7 +298,7 @@ def search_screenshots():
         # Convert folder IDs to folder names if provided
         folder_names = None
         if folder_ids:
-            folders = ScreenshotFolder.query.filter(ScreenshotFolder.id.in_(folder_ids)).all()
+            folders = ScreenshotFolder.query.filter(ScreenshotFolder.id.in_(folder_ids), ScreenshotFolder.user_id == current_user.id).all()
             folder_names = [folder.name for folder in folders]
             logging.info(f"Searching in folders: {folder_names}")
         
@@ -306,11 +318,13 @@ def search_screenshots():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/processing-status', methods=['GET'])
+@login_required
 def get_processing_status():
     """Check if there are any images still being processed"""
     try:
-        # Count images without extracted text AND description (still processing)
-        processing_images = ScreenshotImage.query.filter(
+        # Count images without extracted text AND description (still processing) for current user
+        processing_images = ScreenshotImage.query.join(ScreenshotFolder).filter(
+            ScreenshotFolder.user_id == current_user.id,
             db.or_(
                 ScreenshotImage.extracted_text.is_(None),
                 ScreenshotImage.image_description.is_(None),
@@ -321,8 +335,8 @@ def get_processing_status():
             )
         ).count()
         
-        # Count total images
-        total_images = ScreenshotImage.query.count()
+        # Count total images for current user
+        total_images = ScreenshotImage.query.join(ScreenshotFolder).filter(ScreenshotFolder.user_id == current_user.id).count()
         
         is_processing = processing_images > 0
         
@@ -338,6 +352,7 @@ def get_processing_status():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/api/stats', methods=['GET'])
+@login_required
 def get_search_stats():
     """Get ChromaDB collection statistics"""
     try:
