@@ -37,12 +37,23 @@ def store_image_embedding(image_id: str, extracted_text: str, description: str,
     """Store image embedding in ChromaDB"""
     try:
         # Combine text and description for embedding
-        combined_content = f"Text: {extracted_text}\nDescription: {description}"
+        text_part = f"Text: {extracted_text}" if extracted_text.strip() else ""
+        desc_part = f"Description: {description}" if description.strip() else ""
+        
+        # Create combined content
+        parts = [part for part in [text_part, desc_part] if part]
+        combined_content = "\n".join(parts)
         
         # Skip if no content to embed
-        if not extracted_text.strip() and not description.strip():
+        if not combined_content.strip():
             logging.info(f"No content to embed for image {image_id}")
             return False
+        
+        # Check if embedding already exists
+        existing = collection.get(ids=[f"image_{image_id}"])
+        if existing['ids']:
+            logging.info(f"Embedding already exists for image {image_id}, skipping")
+            return True
         
         # Generate embedding
         embedding = get_embedding(combined_content)

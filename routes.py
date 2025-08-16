@@ -127,25 +127,33 @@ def upload_folder():
         def process_images_with_ai():
             with app.app_context():
                 try:
+                    # First, commit the images to get their IDs
+                    db.session.commit()
+                    
+                    # Then process AI analysis and embeddings
                     for image in saved_images:
                         extracted_text, description = extract_text_and_description(image.file_path)
                         if extracted_text is not None and description is not None:
                             image.extracted_text = extracted_text
                             image.image_description = description
                             db.session.add(image)
-                            
-                            # Store embedding in ChromaDB
-                            folder_uuid = folder.path.split('/')[-1]
+                    
+                    # Commit the AI analysis results
+                    db.session.commit()
+                    
+                    # Now store embeddings with the committed image IDs
+                    folder_uuid = folder.path.split('/')[-1]
+                    for image in saved_images:
+                        if image.extracted_text or image.image_description:
                             store_image_embedding(
                                 image_id=image.id,
-                                extracted_text=extracted_text or "",
-                                description=description or "",
+                                extracted_text=image.extracted_text or "",
+                                description=image.image_description or "",
                                 folder_name=folder.name,
                                 filename=image.filename,
                                 folder_path=folder_uuid
                             )
                     
-                    db.session.commit()
                     logging.info(f"Successfully processed {len(saved_images)} images with AI and stored embeddings")
                 except Exception as e:
                     logging.error(f"Error processing images with AI: {e}")
