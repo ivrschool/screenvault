@@ -15,67 +15,81 @@
         }
         
         body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: #f8f9fa;
             min-height: 100vh;
             padding: 20px 0;
         }
         
         .auth-card {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 15px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            max-width: 450px;
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e9ecef;
+            max-width: 600px;
             width: 100%;
             margin: 0 auto;
+            overflow: hidden;
         }
         
         .logo-section {
-            background: linear-gradient(45deg, #667eea, #764ba2);
-            color: white;
-            border-radius: 15px 15px 0 0;
-            padding: 2rem;
+            background: #ffffff;
+            color: #495057;
+            border-bottom: 1px solid #e9ecef;
+            padding: 3rem 2rem;
             text-align: center;
         }
         
         .form-control {
-            border-radius: 10px;
-            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            border: 1px solid #dee2e6;
+            padding: 14px 16px;
+            font-size: 16px;
             transition: all 0.3s ease;
+            background: #ffffff;
         }
         
         .form-control:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.1);
+            background: #ffffff;
+        }
+        
+        .input-group-text {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 12px 0 0 12px;
+            color: #6c757d;
         }
         
         .btn-primary {
-            background: linear-gradient(45deg, #667eea, #764ba2);
-            border: none;
-            border-radius: 10px;
-            padding: 12px 30px;
+            background: #0d6efd;
+            border: 1px solid #0d6efd;
+            border-radius: 12px;
+            padding: 14px 30px;
             font-weight: 600;
+            font-size: 16px;
             transition: all 0.3s ease;
         }
         
         .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+            background: #0b5ed7;
+            border-color: #0b5ed7;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(13, 110, 253, 0.2);
         }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="row justify-content-center align-items-center min-vh-100">
-            <div class="col-12 col-sm-8 col-md-6 col-lg-5 col-xl-4">
+            <div class="col-12 col-sm-10 col-md-8 col-lg-6 col-xl-5">
                 <div class="auth-card">
                     <div class="logo-section">
-                        <i class="bi bi-eye-fill display-1 mb-3"></i>
-                        <h2 class="fw-bold mb-2">Vision AI</h2>
-                        <p class="mb-0">Intelligent Image Analysis & Search</p>
+                        <i class="bi bi-eye-fill display-2 mb-3 text-primary"></i>
+                        <h2 class="fw-bold mb-2 text-dark">Vision AI</h2>
+                        <p class="mb-0 text-muted">Intelligent Image Analysis & Search</p>
                     </div>
-                    <div class="card-body p-4">
+                    <div class="card-body p-5">
                         {% with messages = get_flashed_messages(with_categories=true) %}
                             {% if messages %}
                                 {% for category, message in messages %}

@@ -10,6 +10,9 @@ Vision AI is a Flask-based intelligent image analysis and semantic search applic
 - Moved processing status message to appear under "Uploaded Folders" section instead of search section
 - Added auto-refresh functionality - folders automatically appear after processing completes without manual refresh
 - Implemented proper user session isolation in both database queries and ChromaDB searches
+- Added download functionality: Individual image downloads and bulk ZIP downloads of search results
+- Enhanced search validation: Search now requires folder selection before allowing queries
+- Updated login/register UI: Wider layout with clean white aesthetic, rounded corners, and better spacing
 
 ## User Preferences
 
