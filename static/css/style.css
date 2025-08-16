@@ -124,6 +124,62 @@
     overflow-y: auto;
 }
 
+/* Search result row view */
+.search-result-row {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.375rem;
+    margin-bottom: 0.5rem;
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+    background-color: var(--bs-body-bg);
+}
+
+.search-result-row:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    cursor: pointer;
+}
+
+.search-result-row-image {
+    width: 60px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 0.375rem;
+    margin-right: 1rem;
+    transition: transform 0.2s ease-in-out;
+}
+
+.search-result-row-image:hover {
+    transform: scale(1.05);
+}
+
+.search-result-row-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.search-result-row-title {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+    color: var(--bs-body-color);
+}
+
+.search-result-row-filename {
+    font-size: 0.875rem;
+    color: var(--bs-text-muted);
+    margin-bottom: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-result-row-confidence {
+    margin-left: 1rem;
+    flex-shrink: 0;
+}
+
 .image-thumbnail:hover {
     transform: scale(1.05);
 }

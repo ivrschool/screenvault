@@ -7,6 +7,7 @@ class ScreenshotManager {
         this.folders = [];
         this.isProcessing = false;
         this.processingCheckInterval = null;
+        this.searchViewMode = 'card'; // 'card' or 'row'
         this.init();
     }
 
@@ -54,6 +55,10 @@ class ScreenshotManager {
         // Search folder selection buttons
         document.getElementById('selectAllFoldersBtn').addEventListener('click', () => this.selectAllSearchFolders());
         document.getElementById('clearFoldersBtn').addEventListener('click', () => this.clearSearchFolders());
+        
+        // Search view mode toggle buttons
+        document.getElementById('searchCardViewBtn').addEventListener('click', () => this.switchSearchViewMode('card'));
+        document.getElementById('searchRowViewBtn').addEventListener('click', () => this.switchSearchViewMode('row'));
     }
 
     handleFileSelect(e) {
@@ -723,11 +728,47 @@ class ScreenshotManager {
                 </div>
             `;
         } else {
-            const resultsHtml = searchResult.results.map(result => this.createSearchResultCard(result)).join('');
-            containerDiv.innerHTML = resultsHtml;
+            this.renderSearchResults(searchResult.results);
         }
         
         resultsDiv.style.display = 'block';
+    }
+    
+    switchSearchViewMode(mode) {
+        this.searchViewMode = mode;
+        
+        // Update button states
+        const cardBtn = document.getElementById('searchCardViewBtn');
+        const rowBtn = document.getElementById('searchRowViewBtn');
+        
+        if (mode === 'card') {
+            cardBtn.classList.add('active');
+            rowBtn.classList.remove('active');
+        } else {
+            rowBtn.classList.add('active');
+            cardBtn.classList.remove('active');
+        }
+        
+        // Re-render current search results if they exist
+        const resultsDiv = document.getElementById('searchResults');
+        if (resultsDiv.style.display !== 'none' && this.currentSearchResults) {
+            this.renderSearchResults(this.currentSearchResults);
+        }
+    }
+    
+    renderSearchResults(results) {
+        const containerDiv = document.getElementById('searchResultsContainer');
+        this.currentSearchResults = results; // Store for view mode switching
+        
+        if (this.searchViewMode === 'card') {
+            const resultsHtml = results.map(result => this.createSearchResultCard(result)).join('');
+            containerDiv.innerHTML = resultsHtml;
+            containerDiv.className = 'row'; // Bootstrap grid layout
+        } else {
+            const resultsHtml = results.map(result => this.createSearchResultRow(result)).join('');
+            containerDiv.innerHTML = resultsHtml;
+            containerDiv.className = ''; // Remove grid layout for row view
+        }
     }
     
     createSearchResultCard(result) {
@@ -736,33 +777,42 @@ class ScreenshotManager {
         
         return `
             <div class="col-md-6 col-lg-4 mb-3">
-                <div class="card h-100 search-result-card">
+                <div class="card h-100 search-result-card" 
+                     onclick="screenshotManager.showImageModal('${result.filename}', '${this.escapeHtml(result.filename)}', '${result.folder_path}', '${this.escapeHtml(result.extracted_text)}', '${this.escapeHtml(result.description)}')" 
+                     style="cursor: pointer;">
                     <img src="/uploads/${result.folder_path}/${result.filename}" 
                          class="card-img-top search-result-image" 
-                         alt="${this.escapeHtml(result.filename)}"
-                         onclick="screenshotManager.showImageModal('${result.filename}', '${this.escapeHtml(result.filename)}', '${result.folder_path}', '${this.escapeHtml(result.extracted_text)}', '${this.escapeHtml(result.description)}')"
-                         style="cursor: pointer;">
+                         alt="${this.escapeHtml(result.filename)}">
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <h6 class="card-title mb-0">${this.escapeHtml(result.folder_name)}</h6>
-                            <span class="badge bg-${confidenceClass}">${confidencePercent}%</span>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title mb-1">${this.escapeHtml(result.folder_name)}</h6>
+                                <p class="card-text small text-muted mb-0">${this.escapeHtml(result.filename)}</p>
+                            </div>
+                            <span class="badge bg-${confidenceClass} confidence-score">${confidencePercent}%</span>
                         </div>
-                        <p class="card-text small text-muted mb-2">${this.escapeHtml(result.filename)}</p>
-                        
-                        ${result.extracted_text ? `
-                            <div class="mb-2">
-                                <small class="text-primary"><i class="bi bi-fonts"></i> Text:</small>
-                                <p class="card-text small">${this.escapeHtml(result.extracted_text.substring(0, 100))}${result.extracted_text.length > 100 ? '...' : ''}</p>
-                            </div>
-                        ` : ''}
-                        
-                        ${result.description ? `
-                            <div class="mb-2">
-                                <small class="text-success"><i class="bi bi-eye"></i> Description:</small>
-                                <p class="card-text small">${this.escapeHtml(result.description.substring(0, 100))}${result.description.length > 100 ? '...' : ''}</p>
-                            </div>
-                        ` : ''}
                     </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    createSearchResultRow(result) {
+        const confidencePercent = Math.round(result.confidence_score * 100);
+        const confidenceClass = confidencePercent > 70 ? 'success' : (confidencePercent > 40 ? 'warning' : 'secondary');
+        
+        return `
+            <div class="search-result-row" 
+                 onclick="screenshotManager.showImageModal('${result.filename}', '${this.escapeHtml(result.filename)}', '${result.folder_path}', '${this.escapeHtml(result.extracted_text)}', '${this.escapeHtml(result.description)}')">
+                <img src="/uploads/${result.folder_path}/${result.filename}" 
+                     class="search-result-row-image" 
+                     alt="${this.escapeHtml(result.filename)}">
+                <div class="search-result-row-info">
+                    <div class="search-result-row-title">${this.escapeHtml(result.folder_name)}</div>
+                    <div class="search-result-row-filename">${this.escapeHtml(result.filename)}</div>
+                </div>
+                <div class="search-result-row-confidence">
+                    <span class="badge bg-${confidenceClass} confidence-score">${confidencePercent}%</span>
                 </div>
             </div>
         `;
