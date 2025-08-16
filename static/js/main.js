@@ -10,6 +10,7 @@ class ScreenshotManager {
     init() {
         this.bindEvents();
         this.loadFolders();
+        this.currentView = 'folder'; // 'folder' or 'table'
     }
 
     bindEvents() {
@@ -34,6 +35,13 @@ class ScreenshotManager {
         
         // Delete confirmation
         document.getElementById('confirmDeleteBtn').addEventListener('click', () => this.confirmDelete());
+        
+        // View toggle buttons
+        document.getElementById('folderViewBtn').addEventListener('click', () => this.switchToFolderView());
+        document.getElementById('tableViewBtn').addEventListener('click', () => this.switchToTableView());
+        
+        // Refresh table button
+        document.getElementById('refreshTableBtn').addEventListener('click', () => this.loadTableData());
     }
 
     handleFileSelect(e) {
@@ -551,6 +559,142 @@ class ScreenshotManager {
         emptyState.style.display = 'block';
         container.innerHTML = '';
         container.appendChild(emptyState);
+    }
+    
+    switchToFolderView() {
+        this.currentView = 'folder';
+        document.getElementById('folderViewSection').style.display = 'block';
+        document.getElementById('tableViewSection').style.display = 'none';
+        
+        // Update button states
+        document.getElementById('folderViewBtn').classList.add('active');
+        document.getElementById('tableViewBtn').classList.remove('active');
+    }
+    
+    switchToTableView() {
+        this.currentView = 'table';
+        document.getElementById('folderViewSection').style.display = 'none';
+        document.getElementById('tableViewSection').style.display = 'block';
+        
+        // Update button states
+        document.getElementById('folderViewBtn').classList.remove('active');
+        document.getElementById('tableViewBtn').classList.add('active');
+        
+        // Load table data
+        this.loadTableData();
+    }
+    
+    async loadTableData() {
+        try {
+            const response = await fetch('/api/folders');
+            const result = await response.json();
+            
+            if (result.success) {
+                this.renderTable(result.folders);
+            } else {
+                this.showAlert('Failed to load table data', 'danger');
+            }
+        } catch (error) {
+            console.error('Load table data error:', error);
+            this.showAlert('Failed to load table data: ' + error.message, 'danger');
+        }
+    }
+    
+    renderTable(folders) {
+        const tableBody = document.getElementById('tableBody');
+        const emptyState = document.getElementById('tableEmptyState');
+        
+        // Collect all images from all folders
+        let allImages = [];
+        folders.forEach(folder => {
+            if (folder.images && folder.images.length > 0) {
+                folder.images.forEach(image => {
+                    allImages.push({
+                        ...image,
+                        folder_name: folder.name,
+                        folder_path: folder.path
+                    });
+                });
+            }
+        });
+        
+        if (allImages.length === 0) {
+            emptyState.style.display = 'table-row';
+            tableBody.innerHTML = '';
+            tableBody.appendChild(emptyState);
+            return;
+        }
+        
+        emptyState.style.display = 'none';
+        
+        const tableRows = allImages.map(image => this.createTableRow(image)).join('');
+        tableBody.innerHTML = tableRows;
+    }
+    
+    createTableRow(image) {
+        const folderUUID = image.folder_path.split('/').pop();
+        const hasText = image.extracted_text && image.extracted_text.trim();
+        const hasDescription = image.image_description && image.image_description.trim();
+        
+        let status = '';
+        if (hasText && hasDescription) {
+            status = '<span class="badge bg-success"><i class="bi bi-check-circle"></i> Complete</span>';
+        } else if (hasText || hasDescription) {
+            status = '<span class="badge bg-warning"><i class="bi bi-hourglass-split"></i> Partial</span>';
+        } else {
+            status = '<span class="badge bg-secondary"><i class="bi bi-clock"></i> Processing</span>';
+        }
+        
+        const extractedTextPreview = hasText ? 
+            (image.extracted_text.length > 50 ? 
+                this.escapeHtml(image.extracted_text.substring(0, 50) + '...') : 
+                this.escapeHtml(image.extracted_text)) : 
+            '<span class="text-muted">No text found</span>';
+            
+        const descriptionPreview = hasDescription ? 
+            (image.image_description.length > 50 ? 
+                this.escapeHtml(image.image_description.substring(0, 50) + '...') : 
+                this.escapeHtml(image.image_description)) : 
+            '<span class="text-muted">No description</span>';
+        
+        return `
+            <tr>
+                <td>
+                    <img src="/uploads/${folderUUID}/${image.filename}" 
+                         alt="${this.escapeHtml(image.original_filename)}"
+                         class="table-image"
+                         onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folderUUID}', '${this.escapeHtml(image.extracted_text || '')}', '${this.escapeHtml(image.image_description || '')}')">
+                </td>
+                <td>
+                    <span class="badge bg-primary">${this.escapeHtml(image.folder_name)}</span>
+                </td>
+                <td>
+                    <span title="${this.escapeHtml(image.original_filename)}">
+                        ${image.original_filename.length > 20 ? 
+                            this.escapeHtml(image.original_filename.substring(0, 20) + '...') : 
+                            this.escapeHtml(image.original_filename)}
+                    </span>
+                </td>
+                <td>
+                    <div class="text-content" title="${this.escapeHtml(image.extracted_text || '')}">
+                        ${extractedTextPreview}
+                    </div>
+                </td>
+                <td>
+                    <div class="description-content" title="${this.escapeHtml(image.image_description || '')}">
+                        ${descriptionPreview}
+                    </div>
+                </td>
+                <td>${status}</td>
+                <td>
+                    <button class="btn btn-outline-primary btn-sm" 
+                            onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folderUUID}', '${this.escapeHtml(image.extracted_text || '')}', '${this.escapeHtml(image.image_description || '')}')"
+                            title="View Details">
+                        <i class="bi bi-eye"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
     }
 
     escapeHtml(text) {
