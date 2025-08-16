@@ -1074,12 +1074,13 @@ class ScreenshotManager {
     
     updateProcessingUI(status) {
         const processingDiv = document.getElementById('processingStatus');
+        const processingTableDiv = document.getElementById('processingStatusTable');
         const searchBtn = document.getElementById('searchBtn');
         const searchQuery = document.getElementById('searchQuery');
         
         if (status.is_processing) {
-            // Show processing message
-            processingDiv.innerHTML = `
+            // Create processing message HTML
+            const processingHTML = `
                 <div class="d-flex align-items-center">
                     <div class="spinner-border spinner-border-sm me-2" role="status">
                         <span class="visually-hidden">Loading...</span>
@@ -1087,15 +1088,27 @@ class ScreenshotManager {
                     <span>${status.message} (${status.processing_count}/${status.total_images})</span>
                 </div>
             `;
+            
+            // Show processing message in both views
+            processingDiv.innerHTML = processingHTML;
             processingDiv.style.display = 'block';
+            
+            if (processingTableDiv) {
+                processingTableDiv.innerHTML = processingHTML;
+                processingTableDiv.style.display = 'block';
+            }
             
             // Disable search
             searchBtn.disabled = true;
             searchQuery.disabled = true;
             searchBtn.innerHTML = '<i class="bi bi-search"></i> Processing...';
         } else {
-            // Hide processing message
+            // Hide processing message in both views
             processingDiv.style.display = 'none';
+            
+            if (processingTableDiv) {
+                processingTableDiv.style.display = 'none';
+            }
             
             // Enable search
             searchBtn.disabled = false;
