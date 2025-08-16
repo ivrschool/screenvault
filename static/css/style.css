@@ -89,6 +89,41 @@
     color: white;
 }
 
+/* Search Results Styles */
+.search-result-card {
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+
+.search-result-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.search-result-image {
+    height: 200px;
+    object-fit: cover;
+    transition: transform 0.2s ease-in-out;
+}
+
+.search-result-image:hover {
+    transform: scale(1.02);
+}
+
+#searchQuery {
+    font-size: 1.1rem;
+    padding: 0.75rem;
+}
+
+.confidence-score {
+    font-weight: 600;
+}
+
+/* Search results container */
+#searchResultsContainer {
+    max-height: 600px;
+    overflow-y: auto;
+}
+
 .image-thumbnail:hover {
     transform: scale(1.05);
 }

@@ -6,6 +6,7 @@ from PIL import Image
 from app import app, db
 from models import ScreenshotFolder, ScreenshotImage
 from openai_service import extract_text_and_description
+from chroma_service import store_image_embedding, search_similar_images, get_collection_stats
 import logging
 import threading
 
@@ -132,9 +133,20 @@ def upload_folder():
                             image.extracted_text = extracted_text
                             image.image_description = description
                             db.session.add(image)
+                            
+                            # Store embedding in ChromaDB
+                            folder_uuid = folder.path.split('/')[-1]
+                            store_image_embedding(
+                                image_id=image.id,
+                                extracted_text=extracted_text or "",
+                                description=description or "",
+                                folder_name=folder.name,
+                                filename=image.filename,
+                                folder_path=folder_uuid
+                            )
                     
                     db.session.commit()
-                    logging.info(f"Successfully processed {len(saved_images)} images with AI")
+                    logging.info(f"Successfully processed {len(saved_images)} images with AI and stored embeddings")
                 except Exception as e:
                     logging.error(f"Error processing images with AI: {e}")
                     db.session.rollback()
@@ -217,6 +229,44 @@ def delete_multiple_folders():
     except Exception as e:
         db.session.rollback()
         logging.error(f"Error deleting multiple folders: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/search', methods=['POST'])
+def search_screenshots():
+    """Search screenshots using semantic similarity"""
+    try:
+        data = request.get_json()
+        query = data.get('query', '').strip()
+        top_k = data.get('top_k', 5)
+        
+        if not query:
+            return jsonify({'success': False, 'error': 'Query is required'}), 400
+        
+        # Perform similarity search
+        results = search_similar_images(query, top_k)
+        
+        return jsonify({
+            'success': True,
+            'query': query,
+            'results': results,
+            'total_results': len(results)
+        })
+        
+    except Exception as e:
+        logging.error(f"Error searching screenshots: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/stats', methods=['GET'])
+def get_search_stats():
+    """Get ChromaDB collection statistics"""
+    try:
+        stats = get_collection_stats()
+        return jsonify({
+            'success': True,
+            'stats': stats
+        })
+    except Exception as e:
+        logging.error(f"Error getting stats: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/uploads/<path:filename>')
