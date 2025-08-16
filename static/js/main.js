@@ -59,6 +59,20 @@ class ScreenshotManager {
         // Search view mode toggle buttons
         document.getElementById('searchCardViewBtn').addEventListener('click', () => this.switchSearchViewMode('card'));
         document.getElementById('searchRowViewBtn').addEventListener('click', () => this.switchSearchViewMode('row'));
+        
+        // Event delegation for dynamically created view image buttons
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('.view-image-btn')) {
+                const btn = e.target.closest('.view-image-btn');
+                this.showImageModal(
+                    btn.dataset.filename,
+                    btn.dataset.originalFilename,
+                    btn.dataset.folderUuid,
+                    btn.dataset.extractedText,
+                    btn.dataset.imageDescription
+                );
+            }
+        });
     }
 
     handleFileSelect(e) {
@@ -271,8 +285,13 @@ class ScreenshotManager {
                                 <div class="image-container position-relative" title="${this.escapeHtml(image.original_filename)}">
                                     <img src="/uploads/${folder.path.split('/').pop()}/${image.filename}" 
                                          alt="${this.escapeHtml(image.original_filename)}"
-                                         class="image-thumbnail"
-                                         onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folder.path.split('/').pop()}', '${this.escapeHtml(image.extracted_text || '')}', '${this.escapeHtml(image.image_description || '')}')"
+                                         class="image-thumbnail view-image-btn" 
+                                         style="cursor: pointer;"
+                                         data-filename="${image.filename}"
+                                         data-original-filename="${this.escapeHtml(image.original_filename)}"
+                                         data-folder-uuid="${folder.path.split('/').pop()}"
+                                         data-extracted-text="${this.escapeHtml(image.extracted_text || '')}"
+                                         data-image-description="${this.escapeHtml(image.image_description || '')}"
                                          title="${this.escapeHtml(image.original_filename)}">
                                     <div class="position-absolute top-0 end-0 p-1">
                                         ${image.extracted_text ? '<i class="bi bi-fonts text-primary me-1" title="Contains text"></i>' : ''}
@@ -777,8 +796,12 @@ class ScreenshotManager {
         
         return `
             <div class="col-md-6 col-lg-4 mb-3">
-                <div class="card h-100 search-result-card" 
-                     onclick="screenshotManager.showImageModal('${result.filename}', '${this.escapeHtml(result.filename)}', '${result.folder_path}', '${this.escapeHtml(result.extracted_text)}', '${this.escapeHtml(result.description)}')" 
+                <div class="card h-100 search-result-card view-image-btn" 
+                     data-filename="${result.filename}"
+                     data-original-filename="${this.escapeHtml(result.filename)}"
+                     data-folder-uuid="${result.folder_path}"
+                     data-extracted-text="${this.escapeHtml(result.extracted_text)}"
+                     data-image-description="${this.escapeHtml(result.description)}" 
                      style="cursor: pointer;">
                     <img src="/uploads/${result.folder_path}/${result.filename}" 
                          class="card-img-top search-result-image" 
@@ -802,8 +825,12 @@ class ScreenshotManager {
         const confidenceClass = confidencePercent > 70 ? 'success' : (confidencePercent > 40 ? 'warning' : 'secondary');
         
         return `
-            <div class="search-result-row" 
-                 onclick="screenshotManager.showImageModal('${result.filename}', '${this.escapeHtml(result.filename)}', '${result.folder_path}', '${this.escapeHtml(result.extracted_text)}', '${this.escapeHtml(result.description)}')">
+            <div class="search-result-row view-image-btn" style="cursor: pointer;" 
+                 data-filename="${result.filename}"
+                 data-original-filename="${this.escapeHtml(result.filename)}"
+                 data-folder-uuid="${result.folder_path}"
+                 data-extracted-text="${this.escapeHtml(result.extracted_text)}"
+                 data-image-description="${this.escapeHtml(result.description)}">
                 <img src="/uploads/${result.folder_path}/${result.filename}" 
                      class="search-result-row-image" 
                      alt="${this.escapeHtml(result.filename)}">
@@ -849,8 +876,13 @@ class ScreenshotManager {
                 <td>
                     <img src="/uploads/${folderUUID}/${image.filename}" 
                          alt="${this.escapeHtml(image.original_filename)}"
-                         class="table-image"
-                         onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folderUUID}', '${this.escapeHtml(image.extracted_text || '')}', '${this.escapeHtml(image.image_description || '')}')">
+                         class="table-image view-image-btn"
+                         style="cursor: pointer;"
+                         data-filename="${image.filename}"
+                         data-original-filename="${this.escapeHtml(image.original_filename)}"
+                         data-folder-uuid="${folderUUID}"
+                         data-extracted-text="${this.escapeHtml(image.extracted_text || '')}"
+                         data-image-description="${this.escapeHtml(image.image_description || '')}"
                 </td>
                 <td>
                     <span class="badge bg-primary">${this.escapeHtml(image.folder_name)}</span>
@@ -874,8 +906,12 @@ class ScreenshotManager {
                 </td>
                 <td>${status}</td>
                 <td>
-                    <button class="btn btn-outline-primary btn-sm" 
-                            onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folderUUID}', '${this.escapeHtml(image.extracted_text || '')}', '${this.escapeHtml(image.image_description || '')}')"
+                    <button class="btn btn-outline-primary btn-sm view-image-btn" 
+                            data-filename="${image.filename}"
+                            data-original-filename="${this.escapeHtml(image.original_filename)}"
+                            data-folder-uuid="${folderUUID}"
+                            data-extracted-text="${this.escapeHtml(image.extracted_text || '')}"
+                            data-image-description="${this.escapeHtml(image.image_description || '')}"
                             title="View Details">
                         <i class="bi bi-eye"></i>
                     </button>
@@ -1028,9 +1064,15 @@ class ScreenshotManager {
     }
 
     escapeHtml(text) {
+        if (!text) return '';
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
+    }
+    
+    escapeForJs(text) {
+        if (!text) return '';
+        return text.replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
     }
 }
 
