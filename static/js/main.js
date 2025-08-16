@@ -363,12 +363,30 @@ class ScreenshotManager {
                 method: 'DELETE'
             });
             
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
             const result = await response.json();
             
             if (result.success) {
                 this.showAlert(result.message, 'success');
                 this.selectedFolders.delete(folderId);
-                this.loadFolders();
+                
+                // Remove folder from the array
+                this.folders = this.folders.filter(folder => folder.id !== folderId);
+                
+                // Remove folder card from DOM immediately
+                this.removeFolderFromDOM(folderId);
+                
+                // Update UI state
+                this.updateSelectAllButton();
+                this.updateDeleteSelectedButton();
+                
+                // Show empty state if no folders left
+                if (this.folders.length === 0) {
+                    this.showEmptyState();
+                }
             } else {
                 this.showAlert(result.error || 'Delete failed', 'danger');
             }
@@ -382,6 +400,11 @@ class ScreenshotManager {
         try {
             const folderIds = Array.from(this.selectedFolders);
             
+            if (folderIds.length === 0) {
+                this.showAlert('No folders selected', 'warning');
+                return;
+            }
+            
             const response = await fetch('/api/folders/delete-multiple', {
                 method: 'POST',
                 headers: {
@@ -390,12 +413,32 @@ class ScreenshotManager {
                 body: JSON.stringify({ folder_ids: folderIds })
             });
             
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
             const result = await response.json();
             
             if (result.success) {
                 this.showAlert(result.message, 'success');
+                
+                // Remove folders from the array
+                this.folders = this.folders.filter(folder => !folderIds.includes(folder.id));
+                
+                // Remove folder cards from DOM immediately
+                folderIds.forEach(folderId => this.removeFolderFromDOM(folderId));
+                
+                // Clear selection
                 this.selectedFolders.clear();
-                this.loadFolders();
+                
+                // Update UI state
+                this.updateSelectAllButton();
+                this.updateDeleteSelectedButton();
+                
+                // Show empty state if no folders left
+                if (this.folders.length === 0) {
+                    this.showEmptyState();
+                }
             } else {
                 this.showAlert(result.error || 'Delete failed', 'danger');
             }
@@ -432,6 +475,29 @@ class ScreenshotManager {
                 alertDiv.remove();
             }
         }, 5000);
+    }
+
+    removeFolderFromDOM(folderId) {
+        const folderCard = document.querySelector(`[data-folder-id="${folderId}"]`);
+        if (folderCard) {
+            folderCard.style.transition = 'opacity 0.3s ease-out, transform 0.3s ease-out';
+            folderCard.style.opacity = '0';
+            folderCard.style.transform = 'translateX(-100%)';
+            
+            setTimeout(() => {
+                if (folderCard.parentNode) {
+                    folderCard.remove();
+                }
+            }, 300);
+        }
+    }
+    
+    showEmptyState() {
+        const container = document.getElementById('foldersContainer');
+        const emptyState = document.getElementById('emptyState');
+        emptyState.style.display = 'block';
+        container.innerHTML = '';
+        container.appendChild(emptyState);
     }
 
     escapeHtml(text) {
