@@ -305,6 +305,38 @@ def search_screenshots():
         logging.error(f"Error searching screenshots: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
+@app.route('/api/processing-status', methods=['GET'])
+def get_processing_status():
+    """Check if there are any images still being processed"""
+    try:
+        # Count images without extracted text AND description (still processing)
+        processing_images = ScreenshotImage.query.filter(
+            db.or_(
+                ScreenshotImage.extracted_text.is_(None),
+                ScreenshotImage.image_description.is_(None),
+                db.and_(
+                    ScreenshotImage.extracted_text == "",
+                    ScreenshotImage.image_description == ""
+                )
+            )
+        ).count()
+        
+        # Count total images
+        total_images = ScreenshotImage.query.count()
+        
+        is_processing = processing_images > 0
+        
+        return jsonify({
+            'success': True,
+            'is_processing': is_processing,
+            'processing_count': processing_images,
+            'total_images': total_images,
+            'message': f'Processing {processing_images} images...' if is_processing else 'All images processed'
+        })
+    except Exception as e:
+        logging.error(f"Error getting processing status: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
 @app.route('/api/stats', methods=['GET'])
 def get_search_stats():
     """Get ChromaDB collection statistics"""

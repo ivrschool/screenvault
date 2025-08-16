@@ -5,6 +5,8 @@ class ScreenshotManager {
         this.selectedFolders = new Set();
         this.selectedSearchFolders = new Set(); // For search filtering
         this.folders = [];
+        this.isProcessing = false;
+        this.processingCheckInterval = null;
         this.init();
     }
 
@@ -12,6 +14,8 @@ class ScreenshotManager {
         this.bindEvents();
         this.loadFolders();
         this.currentView = 'folder'; // 'folder' or 'table'
+        this.checkProcessingStatus(); // Initial check
+        this.startProcessingStatusCheck(); // Start periodic checking
     }
 
     bindEvents() {
@@ -152,6 +156,9 @@ class ScreenshotManager {
                 this.showAlert(result.message, 'success');
                 form.reset();
                 this.loadFolders();
+                
+                // Start checking processing status after upload
+                this.startProcessingStatusCheck();
             } else {
                 this.showAlert(result.error || 'Upload failed', 'danger');
             }
@@ -643,6 +650,12 @@ class ScreenshotManager {
     async handleSearch(e) {
         e.preventDefault();
         
+        // Check if processing is still ongoing
+        if (this.isProcessing) {
+            this.showAlert('Please wait for image processing to complete before searching', 'info');
+            return;
+        }
+        
         const query = document.getElementById('searchQuery').value.trim();
         if (!query) {
             this.showAlert('Please enter a search query', 'warning');
@@ -891,6 +904,76 @@ class ScreenshotManager {
             clearBtn.innerHTML = `<i class="bi bi-square"></i> None (${this.selectedSearchFolders.size} selected)`;
         } else {
             clearBtn.innerHTML = '<i class="bi bi-square"></i> None';
+        }
+    }
+
+    async checkProcessingStatus() {
+        try {
+            const response = await fetch('/api/processing-status');
+            const result = await response.json();
+            
+            if (result.success) {
+                this.isProcessing = result.is_processing;
+                this.updateProcessingUI(result);
+            }
+        } catch (error) {
+            console.error('Error checking processing status:', error);
+        }
+    }
+    
+    startProcessingStatusCheck() {
+        // Clear existing interval if any
+        if (this.processingCheckInterval) {
+            clearInterval(this.processingCheckInterval);
+        }
+        
+        // Check every 3 seconds
+        this.processingCheckInterval = setInterval(() => {
+            this.checkProcessingStatus();
+        }, 3000);
+    }
+    
+    stopProcessingStatusCheck() {
+        if (this.processingCheckInterval) {
+            clearInterval(this.processingCheckInterval);
+            this.processingCheckInterval = null;
+        }
+    }
+    
+    updateProcessingUI(status) {
+        const processingDiv = document.getElementById('processingStatus');
+        const searchBtn = document.getElementById('searchBtn');
+        const searchQuery = document.getElementById('searchQuery');
+        
+        if (status.is_processing) {
+            // Show processing message
+            processingDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <div class="spinner-border spinner-border-sm me-2" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <span>${status.message} (${status.processing_count}/${status.total_images})</span>
+                </div>
+            `;
+            processingDiv.style.display = 'block';
+            
+            // Disable search
+            searchBtn.disabled = true;
+            searchQuery.disabled = true;
+            searchBtn.innerHTML = '<i class="bi bi-search"></i> Processing...';
+        } else {
+            // Hide processing message
+            processingDiv.style.display = 'none';
+            
+            // Enable search
+            searchBtn.disabled = false;
+            searchQuery.disabled = false;
+            searchBtn.innerHTML = '<i class="bi bi-search"></i> Search';
+            
+            // Stop checking if processing is complete
+            if (!status.is_processing && this.processingCheckInterval) {
+                this.stopProcessingStatusCheck();
+            }
         }
     }
 

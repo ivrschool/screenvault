@@ -67,6 +67,50 @@
             </div>
         </div>
 
+        <!-- View Toggle -->
+        <div class="row mb-3">
+            <div class="col">
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-outline-primary active" id="folderViewBtn">
+                        <i class="bi bi-folder"></i> Folder View
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="tableViewBtn">
+                        <i class="bi bi-table"></i> Table View
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Folders Section -->
+        <div class="row" id="folderViewSection">
+            <div class="col">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-folder"></i> Uploaded Folders
+                        </h5>
+                        <div>
+                            <button class="btn btn-outline-secondary btn-sm" id="selectAllBtn">
+                                <i class="bi bi-check-square"></i> Select All
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm" id="deleteSelectedBtn" style="display: none;">
+                                <i class="bi bi-trash"></i> Delete Selected
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="foldersContainer">
+                            <div class="text-center text-muted py-5" id="emptyState">
+                                <i class="bi bi-folder-x display-1"></i>
+                                <p class="mt-3">No folders uploaded yet</p>
+                                <p class="text-muted">Upload your first screenshot folder to get started</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Search Section -->
         <div class="row mb-4">
             <div class="col">
@@ -77,6 +121,16 @@
                         </h5>
                     </div>
                     <div class="card-body">
+                        <!-- Processing Status Message -->
+                        <div id="processingStatus" class="alert alert-info" style="display: none;">
+                            <div class="d-flex align-items-center">
+                                <div class="spinner-border spinner-border-sm me-2" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <span>Processing images and generating embeddings... Please wait before searching.</span>
+                            </div>
+                        </div>
+                        
                         <form id="searchForm">
                             <div class="mb-3">
                                 <div class="input-group">
@@ -116,50 +170,6 @@
                                 <small class="text-muted" id="searchStats"></small>
                             </div>
                             <div id="searchResultsContainer" class="row"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- View Toggle -->
-        <div class="row mb-3">
-            <div class="col">
-                <div class="btn-group" role="group">
-                    <button type="button" class="btn btn-outline-primary active" id="folderViewBtn">
-                        <i class="bi bi-folder"></i> Folder View
-                    </button>
-                    <button type="button" class="btn btn-outline-primary" id="tableViewBtn">
-                        <i class="bi bi-table"></i> Table View
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Folders Section -->
-        <div class="row" id="folderViewSection">
-            <div class="col">
-                <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0">
-                            <i class="bi bi-folder"></i> Uploaded Folders
-                        </h5>
-                        <div>
-                            <button class="btn btn-outline-secondary btn-sm" id="selectAllBtn">
-                                <i class="bi bi-check-square"></i> Select All
-                            </button>
-                            <button class="btn btn-outline-danger btn-sm" id="deleteSelectedBtn" style="display: none;">
-                                <i class="bi bi-trash"></i> Delete Selected
-                            </button>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <div id="foldersContainer">
-                            <div class="text-center text-muted py-5" id="emptyState">
-                                <i class="bi bi-folder-x display-1"></i>
-                                <p class="mt-3">No folders uploaded yet</p>
-                                <p class="text-muted">Upload your first screenshot folder to get started</p>
-                            </div>
                         </div>
                     </div>
                 </div>
