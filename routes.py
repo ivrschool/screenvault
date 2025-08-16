@@ -69,11 +69,10 @@ def upload_folder():
         folder_path = os.path.join(app.config['UPLOAD_FOLDER'], folder_uuid)
         os.makedirs(folder_path, exist_ok=True)
         
-        folder = ScreenshotFolder(
-            name=folder_name,
-            path=folder_path,
-            image_count=0
-        )
+        folder = ScreenshotFolder()
+        folder.name = folder_name
+        folder.path = folder_path
+        folder.image_count = 0
         db.session.add(folder)
         db.session.flush()  # Get the folder ID
         
@@ -98,13 +97,12 @@ def upload_folder():
                 file_size = os.path.getsize(file_path)
                 
                 # Create image record
-                image = ScreenshotImage(
-                    filename=filename,
-                    original_filename=secure_filename(file.filename),
-                    file_path=file_path,
-                    file_size=file_size,
-                    folder_id=folder.id
-                )
+                image = ScreenshotImage()
+                image.filename = filename
+                image.original_filename = secure_filename(file.filename)
+                image.file_path = file_path
+                image.file_size = file_size
+                image.folder_id = folder.id
                 db.session.add(image)
                 saved_images.append(image)
                 
@@ -161,7 +159,8 @@ def delete_folder(folder_id):
 def delete_multiple_folders():
     """Delete multiple folders"""
     try:
-        folder_ids = request.json.get('folder_ids', [])
+        data = request.get_json()
+        folder_ids = data.get('folder_ids', []) if data else []
         
         if not folder_ids:
             return jsonify({'success': False, 'error': 'No folder IDs provided'}), 400

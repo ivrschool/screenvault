@@ -20,8 +20,8 @@ class ScreenshotFolder(db.Model):
             'name': self.name,
             'path': self.path,
             'image_count': self.image_count,
-            'created_at': self.created_at.isoformat(),
-            'images': [img.to_dict() for img in self.images]
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'images': [img.to_dict() for img in (self.images or [])]
         }
 
 class ScreenshotImage(db.Model):
