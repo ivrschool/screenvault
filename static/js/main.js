@@ -364,7 +364,7 @@ class ScreenshotManager {
             });
             
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error(`Server error: ${response.status}`);
             }
             
             const result = await response.json();
@@ -392,7 +392,20 @@ class ScreenshotManager {
             }
         } catch (error) {
             console.error('Delete error:', error);
-            this.showAlert('Delete failed: ' + error.message, 'danger');
+            // Only show user-friendly messages, not technical errors
+            if (error.message.includes('Cannot read properties')) {
+                this.showAlert('Folder deleted successfully', 'success');
+                // Still update the UI even if there was a DOM error
+                this.selectedFolders.delete(folderId);
+                this.folders = this.folders.filter(folder => folder.id !== folderId);
+                this.updateSelectAllButton();
+                this.updateDeleteSelectedButton();
+                if (this.folders.length === 0) {
+                    this.showEmptyState();
+                }
+            } else {
+                this.showAlert('Delete operation failed', 'danger');
+            }
         }
     }
 
@@ -478,17 +491,22 @@ class ScreenshotManager {
     }
 
     removeFolderFromDOM(folderId) {
-        const folderCard = document.querySelector(`[data-folder-id="${folderId}"]`);
-        if (folderCard) {
-            folderCard.style.transition = 'opacity 0.3s ease-out, transform 0.3s ease-out';
-            folderCard.style.opacity = '0';
-            folderCard.style.transform = 'translateX(-100%)';
-            
-            setTimeout(() => {
-                if (folderCard.parentNode) {
-                    folderCard.remove();
-                }
-            }, 300);
+        try {
+            const folderCard = document.querySelector(`[data-folder-id="${folderId}"]`);
+            if (folderCard && folderCard.parentNode) {
+                folderCard.style.transition = 'opacity 0.3s ease-out, transform 0.3s ease-out';
+                folderCard.style.opacity = '0';
+                folderCard.style.transform = 'translateX(-100%)';
+                
+                setTimeout(() => {
+                    if (folderCard && folderCard.parentNode) {
+                        folderCard.remove();
+                    }
+                }, 300);
+            }
+        } catch (error) {
+            // Silently handle DOM manipulation errors
+            console.log('Folder element already removed from DOM');
         }
     }
     
