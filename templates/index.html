@@ -106,8 +106,23 @@
                     <h5 class="modal-title" id="imageModalTitle">Image Preview</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body text-center">
-                    <img id="modalImage" src="" alt="Preview" class="img-fluid">
+                <div class="modal-body">
+                    <div class="text-center mb-3">
+                        <img id="modalImage" src="" alt="Preview" class="img-fluid">
+                    </div>
+                    <div id="imageAnalysis" class="mt-3">
+                        <div id="extractedTextSection" class="mb-3" style="display: none;">
+                            <h6><i class="bi bi-fonts"></i> Extracted Text:</h6>
+                            <div id="extractedText" class="p-2 bg-light rounded text-dark" style="white-space: pre-wrap; font-family: monospace;"></div>
+                        </div>
+                        <div id="imageDescriptionSection" class="mb-3" style="display: none;">
+                            <h6><i class="bi bi-eye"></i> Image Description:</h6>
+                            <div id="imageDescription" class="p-2 bg-light rounded text-dark"></div>
+                        </div>
+                        <div id="processingMessage" class="text-muted text-center" style="display: none;">
+                            <i class="bi bi-hourglass-split"></i> AI analysis in progress...
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>

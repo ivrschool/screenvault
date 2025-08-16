@@ -239,11 +239,17 @@ class ScreenshotManager {
                     <div id="images-${folder.id}" class="collapse">
                         <div class="images-grid">
                             ${folder.images.map(image => `
-                                <img src="/uploads/${folder.path.split('/').pop()}/${image.filename}" 
-                                     alt="${this.escapeHtml(image.original_filename)}"
-                                     class="image-thumbnail"
-                                     onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folder.path.split('/').pop()}')"
-                                     title="${this.escapeHtml(image.original_filename)}">
+                                <div class="image-container position-relative" title="${this.escapeHtml(image.original_filename)}">
+                                    <img src="/uploads/${folder.path.split('/').pop()}/${image.filename}" 
+                                         alt="${this.escapeHtml(image.original_filename)}"
+                                         class="image-thumbnail"
+                                         onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folder.path.split('/').pop()}', '${this.escapeHtml(image.extracted_text || '')}', '${this.escapeHtml(image.image_description || '')}')"
+                                         title="${this.escapeHtml(image.original_filename)}">
+                                    <div class="position-absolute top-0 end-0 p-1">
+                                        ${image.extracted_text ? '<i class="bi bi-fonts text-primary me-1" title="Contains text"></i>' : ''}
+                                        ${image.image_description ? '<i class="bi bi-eye text-success" title="Has description"></i>' : ''}
+                                    </div>
+                                </div>
                             `).join('')}
                         </div>
                     </div>
@@ -259,13 +265,42 @@ class ScreenshotManager {
         });
     }
 
-    showImageModal(filename, originalFilename, folderPath) {
+    showImageModal(filename, originalFilename, folderPath, extractedText = '', imageDescription = '') {
         const modal = new bootstrap.Modal(document.getElementById('imageModal'));
         const modalImage = document.getElementById('modalImage');
         const modalTitle = document.getElementById('imageModalTitle');
         
         modalImage.src = `/uploads/${folderPath}/${filename}`;
         modalTitle.textContent = originalFilename;
+        
+        // Show extracted text if available
+        const extractedTextSection = document.getElementById('extractedTextSection');
+        const extractedTextDiv = document.getElementById('extractedText');
+        if (extractedText && extractedText.trim()) {
+            extractedTextDiv.textContent = extractedText;
+            extractedTextSection.style.display = 'block';
+        } else {
+            extractedTextSection.style.display = 'none';
+        }
+        
+        // Show image description if available
+        const imageDescriptionSection = document.getElementById('imageDescriptionSection');
+        const imageDescriptionDiv = document.getElementById('imageDescription');
+        if (imageDescription && imageDescription.trim()) {
+            imageDescriptionDiv.textContent = imageDescription;
+            imageDescriptionSection.style.display = 'block';
+        } else {
+            imageDescriptionSection.style.display = 'none';
+        }
+        
+        // Show processing message if neither text nor description is available
+        const processingMessage = document.getElementById('processingMessage');
+        if ((!extractedText || !extractedText.trim()) && (!imageDescription || !imageDescription.trim())) {
+            processingMessage.style.display = 'block';
+        } else {
+            processingMessage.style.display = 'none';
+        }
+        
         modal.show();
     }
 

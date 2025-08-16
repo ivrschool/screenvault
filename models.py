@@ -32,6 +32,8 @@ class ScreenshotImage(db.Model):
     original_filename = db.Column(db.String(255), nullable=False)
     file_path = db.Column(db.String(500), nullable=False)
     file_size = db.Column(db.Integer)
+    extracted_text = db.Column(db.Text, nullable=True)
+    image_description = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Foreign key to folder
@@ -44,6 +46,8 @@ class ScreenshotImage(db.Model):
             'original_filename': self.original_filename,
             'file_path': self.file_path,
             'file_size': self.file_size,
-            'created_at': self.created_at.isoformat(),
+            'extracted_text': self.extracted_text,
+            'image_description': self.image_description,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
             'folder_id': self.folder_id
         }

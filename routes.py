@@ -5,7 +5,9 @@ from werkzeug.utils import secure_filename
 from PIL import Image
 from app import app, db
 from models import ScreenshotFolder, ScreenshotImage
+from openai_service import extract_text_and_description
 import logging
+import threading
 
 # Allowed image extensions
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'}
@@ -120,9 +122,28 @@ def upload_folder():
         folder.image_count = len(saved_images)
         db.session.commit()
         
+        # Process images with OpenAI in background
+        def process_images_with_ai():
+            try:
+                for image in saved_images:
+                    extracted_text, description = extract_text_and_description(image.file_path)
+                    if extracted_text is not None and description is not None:
+                        image.extracted_text = extracted_text
+                        image.image_description = description
+                        db.session.add(image)
+                
+                db.session.commit()
+                logging.info(f"Successfully processed {len(saved_images)} images with AI")
+            except Exception as e:
+                logging.error(f"Error processing images with AI: {e}")
+                db.session.rollback()
+        
+        # Start background processing
+        threading.Thread(target=process_images_with_ai, daemon=True).start()
+        
         return jsonify({
             'success': True,
-            'message': f'Successfully uploaded {len(saved_images)} images',
+            'message': f'Successfully uploaded {len(saved_images)} images. AI analysis starting in background.',
             'folder': folder.to_dict()
         })
         
