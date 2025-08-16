@@ -1,0 +1,225 @@
+import os
+import uuid
+from flask import render_template, request, jsonify, send_from_directory, abort
+from werkzeug.utils import secure_filename
+from PIL import Image
+from app import app, db
+from models import ScreenshotFolder, ScreenshotImage
+import logging
+
+# Allowed image extensions
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'}
+
+def allowed_file(filename):
+    """Check if file has an allowed extension"""
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def is_valid_image(file_path):
+    """Verify if file is a valid image using PIL"""
+    try:
+        with Image.open(file_path) as img:
+            img.verify()
+        return True
+    except Exception:
+        return False
+
+@app.route('/')
+def index():
+    """Main page"""
+    return render_template('index.html')
+
+@app.route('/api/folders', methods=['GET'])
+def get_folders():
+    """Get all uploaded folders"""
+    try:
+        folders = ScreenshotFolder.query.order_by(ScreenshotFolder.created_at.desc()).all()
+        return jsonify({
+            'success': True,
+            'folders': [folder.to_dict() for folder in folders]
+        })
+    except Exception as e:
+        logging.error(f"Error getting folders: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/upload', methods=['POST'])
+def upload_folder():
+    """Upload folder with screenshots"""
+    try:
+        if 'files' not in request.files:
+            return jsonify({'success': False, 'error': 'No files provided'}), 400
+        
+        files = request.files.getlist('files')
+        folder_name = request.form.get('folder_name', 'Untitled Folder')
+        
+        if not files or all(f.filename == '' for f in files):
+            return jsonify({'success': False, 'error': 'No files selected'}), 400
+        
+        # Filter valid image files
+        valid_files = []
+        for file in files:
+            if file and file.filename and allowed_file(file.filename):
+                valid_files.append(file)
+        
+        if not valid_files:
+            return jsonify({'success': False, 'error': 'No valid image files found'}), 400
+        
+        # Create folder record
+        folder_uuid = str(uuid.uuid4())
+        folder_path = os.path.join(app.config['UPLOAD_FOLDER'], folder_uuid)
+        os.makedirs(folder_path, exist_ok=True)
+        
+        folder = ScreenshotFolder(
+            name=folder_name,
+            path=folder_path,
+            image_count=0
+        )
+        db.session.add(folder)
+        db.session.flush()  # Get the folder ID
+        
+        saved_images = []
+        for file in valid_files:
+            try:
+                # Generate unique filename
+                file_uuid = str(uuid.uuid4())
+                file_extension = file.filename.rsplit('.', 1)[1].lower()
+                filename = f"{file_uuid}.{file_extension}"
+                file_path = os.path.join(folder_path, filename)
+                
+                # Save file
+                file.save(file_path)
+                
+                # Verify it's a valid image
+                if not is_valid_image(file_path):
+                    os.remove(file_path)
+                    continue
+                
+                # Get file size
+                file_size = os.path.getsize(file_path)
+                
+                # Create image record
+                image = ScreenshotImage(
+                    filename=filename,
+                    original_filename=secure_filename(file.filename),
+                    file_path=file_path,
+                    file_size=file_size,
+                    folder_id=folder.id
+                )
+                db.session.add(image)
+                saved_images.append(image)
+                
+            except Exception as e:
+                logging.error(f"Error processing file {file.filename}: {e}")
+                continue
+        
+        if not saved_images:
+            # Clean up empty folder
+            os.rmdir(folder_path)
+            db.session.rollback()
+            return jsonify({'success': False, 'error': 'No valid images could be processed'}), 400
+        
+        # Update folder image count
+        folder.image_count = len(saved_images)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': f'Successfully uploaded {len(saved_images)} images',
+            'folder': folder.to_dict()
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error uploading folder: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/folders/<int:folder_id>', methods=['DELETE'])
+def delete_folder(folder_id):
+    """Delete a specific folder and its images"""
+    try:
+        folder = ScreenshotFolder.query.get_or_404(folder_id)
+        
+        # Delete physical files
+        if os.path.exists(folder.path):
+            for image in folder.images:
+                if os.path.exists(image.file_path):
+                    os.remove(image.file_path)
+            os.rmdir(folder.path)
+        
+        # Delete from database
+        db.session.delete(folder)
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'Folder deleted successfully'})
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error deleting folder: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/folders/delete-multiple', methods=['POST'])
+def delete_multiple_folders():
+    """Delete multiple folders"""
+    try:
+        folder_ids = request.json.get('folder_ids', [])
+        
+        if not folder_ids:
+            return jsonify({'success': False, 'error': 'No folder IDs provided'}), 400
+        
+        folders = ScreenshotFolder.query.filter(ScreenshotFolder.id.in_(folder_ids)).all()
+        deleted_count = 0
+        
+        for folder in folders:
+            try:
+                # Delete physical files
+                if os.path.exists(folder.path):
+                    for image in folder.images:
+                        if os.path.exists(image.file_path):
+                            os.remove(image.file_path)
+                    os.rmdir(folder.path)
+                
+                # Delete from database
+                db.session.delete(folder)
+                deleted_count += 1
+                
+            except Exception as e:
+                logging.error(f"Error deleting folder {folder.id}: {e}")
+                continue
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': f'Successfully deleted {deleted_count} folders'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error deleting multiple folders: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/uploads/<path:filename>')
+def uploaded_file(filename):
+    """Serve uploaded files"""
+    try:
+        # Security check - ensure the file path is within uploads directory
+        full_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        if not os.path.commonpath([app.config['UPLOAD_FOLDER'], full_path]) == app.config['UPLOAD_FOLDER']:
+            abort(403)
+        
+        directory = os.path.dirname(full_path)
+        filename = os.path.basename(full_path)
+        
+        return send_from_directory(directory, filename)
+    except Exception as e:
+        logging.error(f"Error serving file: {e}")
+        abort(404)
+
+@app.errorhandler(404)
+def not_found_error(error):
+    return jsonify({'success': False, 'error': 'Resource not found'}), 404
+
+@app.errorhandler(500)
+def internal_error(error):
+    db.session.rollback()
+    return jsonify({'success': False, 'error': 'Internal server error'}), 500

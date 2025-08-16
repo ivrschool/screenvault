@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Screenshot Manager</title>
+    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-4">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col">
+                <h1 class="display-4 text-center">
+                    <i class="bi bi-camera"></i> Screenshot Manager
+                </h1>
+                <p class="text-center text-muted">Upload, manage, and view your screenshot collections</p>
+            </div>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="row mb-4">
+            <div class="col">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-cloud-upload"></i> Upload Screenshots
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="uploadForm" enctype="multipart/form-data">
+                            <div class="mb-3">
+                                <label for="folderName" class="form-label">Folder Name</label>
+                                <input type="text" class="form-control" id="folderName" placeholder="Enter folder name" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="fileInput" class="form-label">Select Screenshots</label>
+                                <input type="file" class="form-control" id="fileInput" multiple accept="image/*" webkitdirectory directory>
+                                <div class="form-text">
+                                    Select a folder containing screenshot images (PNG, JPG, JPEG, GIF, BMP, WebP)
+                                </div>
+                            </div>
+                            
+                            <!-- Drag and Drop Area -->
+                            <div id="dropZone" class="drop-zone text-center p-4 mb-3">
+                                <i class="bi bi-cloud-arrow-up display-1 text-muted"></i>
+                                <p class="mb-0">Drag and drop files here or click to browse</p>
+                            </div>
+                            
+                            <!-- Progress Bar -->
+                            <div id="uploadProgress" class="mb-3" style="display: none;">
+                                <div class="progress">
+                                    <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small class="text-muted" id="progressText">Preparing upload...</small>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary" id="uploadBtn">
+                                <i class="bi bi-upload"></i> Upload Folder
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Folders Section -->
+        <div class="row">
+            <div class="col">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-folder"></i> Uploaded Folders
+                        </h5>
+                        <div>
+                            <button class="btn btn-outline-secondary btn-sm" id="selectAllBtn">
+                                <i class="bi bi-check-square"></i> Select All
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm" id="deleteSelectedBtn" style="display: none;">
+                                <i class="bi bi-trash"></i> Delete Selected
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="foldersContainer">
+                            <div class="text-center text-muted py-5" id="emptyState">
+                                <i class="bi bi-folder-x display-1"></i>
+                                <p class="mt-3">No folders uploaded yet</p>
+                                <p class="text-muted">Upload your first screenshot folder to get started</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Modal -->
+    <div class="modal fade" id="imageModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="imageModalTitle">Image Preview</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <img id="modalImage" src="" alt="Preview" class="img-fluid">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal fade" id="deleteModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirm Deletion</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="deleteModalText">Are you sure you want to delete this item?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

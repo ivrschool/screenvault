@@ -1,0 +1,448 @@
+// Screenshot Manager JavaScript
+
+class ScreenshotManager {
+    constructor() {
+        this.selectedFolders = new Set();
+        this.folders = [];
+        this.init();
+    }
+
+    init() {
+        this.bindEvents();
+        this.loadFolders();
+    }
+
+    bindEvents() {
+        // Upload form
+        document.getElementById('uploadForm').addEventListener('submit', (e) => this.handleUpload(e));
+        
+        // File input change
+        document.getElementById('fileInput').addEventListener('change', (e) => this.handleFileSelect(e));
+        
+        // Drag and drop
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('click', () => document.getElementById('fileInput').click());
+        dropZone.addEventListener('dragover', (e) => this.handleDragOver(e));
+        dropZone.addEventListener('drop', (e) => this.handleDrop(e));
+        dropZone.addEventListener('dragleave', (e) => this.handleDragLeave(e));
+        
+        // Select all button
+        document.getElementById('selectAllBtn').addEventListener('click', () => this.toggleSelectAll());
+        
+        // Delete selected button
+        document.getElementById('deleteSelectedBtn').addEventListener('click', () => this.deleteSelected());
+        
+        // Delete confirmation
+        document.getElementById('confirmDeleteBtn').addEventListener('click', () => this.confirmDelete());
+    }
+
+    handleFileSelect(e) {
+        const files = Array.from(e.target.files);
+        this.displaySelectedFiles(files);
+    }
+
+    handleDragOver(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.getElementById('dropZone').classList.add('dragover');
+    }
+
+    handleDragLeave(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.getElementById('dropZone').classList.remove('dragover');
+    }
+
+    handleDrop(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.getElementById('dropZone').classList.remove('dragover');
+        
+        const files = Array.from(e.dataTransfer.files);
+        const fileInput = document.getElementById('fileInput');
+        
+        // Create a new FileList-like object
+        const dt = new DataTransfer();
+        files.forEach(file => dt.items.add(file));
+        fileInput.files = dt.files;
+        
+        this.displaySelectedFiles(files);
+    }
+
+    displaySelectedFiles(files) {
+        const validExtensions = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'];
+        const validFiles = files.filter(file => {
+            const ext = file.name.split('.').pop().toLowerCase();
+            return validExtensions.includes(ext);
+        });
+
+        // Auto-fill folder name if empty
+        const folderNameInput = document.getElementById('folderName');
+        if (!folderNameInput.value && validFiles.length > 0) {
+            // Try to extract folder name from file path
+            const firstFile = validFiles[0];
+            if (firstFile.webkitRelativePath) {
+                const pathParts = firstFile.webkitRelativePath.split('/');
+                folderNameInput.value = pathParts[0] || 'Screenshot Folder';
+            } else {
+                folderNameInput.value = 'Screenshot Folder';
+            }
+        }
+
+        // Show file count
+        if (validFiles.length > 0) {
+            this.showAlert(`Selected ${validFiles.length} valid image files`, 'info');
+        } else if (files.length > 0) {
+            this.showAlert('No valid image files found', 'warning');
+        }
+    }
+
+    async handleUpload(e) {
+        e.preventDefault();
+        
+        const form = e.target;
+        const formData = new FormData();
+        const fileInput = document.getElementById('fileInput');
+        const folderName = document.getElementById('folderName').value.trim();
+        
+        if (!fileInput.files.length) {
+            this.showAlert('Please select files to upload', 'warning');
+            return;
+        }
+        
+        if (!folderName) {
+            this.showAlert('Please enter a folder name', 'warning');
+            return;
+        }
+        
+        // Add files to form data
+        Array.from(fileInput.files).forEach(file => {
+            formData.append('files', file);
+        });
+        formData.append('folder_name', folderName);
+        
+        try {
+            this.showProgress(true);
+            this.updateProgress(0, 'Uploading files...');
+            
+            const response = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                this.showAlert(result.message, 'success');
+                form.reset();
+                this.loadFolders();
+            } else {
+                this.showAlert(result.error || 'Upload failed', 'danger');
+            }
+        } catch (error) {
+            console.error('Upload error:', error);
+            this.showAlert('Upload failed: ' + error.message, 'danger');
+        } finally {
+            this.showProgress(false);
+        }
+    }
+
+    showProgress(show) {
+        const progressDiv = document.getElementById('uploadProgress');
+        const uploadBtn = document.getElementById('uploadBtn');
+        
+        progressDiv.style.display = show ? 'block' : 'none';
+        uploadBtn.disabled = show;
+        
+        if (show) {
+            uploadBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Uploading...';
+        } else {
+            uploadBtn.innerHTML = '<i class="bi bi-upload"></i> Upload Folder';
+        }
+    }
+
+    updateProgress(percent, text) {
+        const progressBar = document.querySelector('.progress-bar');
+        const progressText = document.getElementById('progressText');
+        
+        progressBar.style.width = percent + '%';
+        progressBar.setAttribute('aria-valuenow', percent);
+        progressText.textContent = text;
+    }
+
+    async loadFolders() {
+        try {
+            const response = await fetch('/api/folders');
+            const result = await response.json();
+            
+            if (result.success) {
+                this.folders = result.folders;
+                this.renderFolders();
+            } else {
+                this.showAlert('Failed to load folders', 'danger');
+            }
+        } catch (error) {
+            console.error('Load folders error:', error);
+            this.showAlert('Failed to load folders: ' + error.message, 'danger');
+        }
+    }
+
+    renderFolders() {
+        const container = document.getElementById('foldersContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (this.folders.length === 0) {
+            emptyState.style.display = 'block';
+            container.innerHTML = '';
+            container.appendChild(emptyState);
+            document.getElementById('deleteSelectedBtn').style.display = 'none';
+            return;
+        }
+        
+        emptyState.style.display = 'none';
+        
+        const foldersHtml = this.folders.map(folder => this.createFolderCard(folder)).join('');
+        container.innerHTML = foldersHtml;
+        
+        this.updateSelectAllButton();
+    }
+
+    createFolderCard(folder) {
+        const createdDate = new Date(folder.created_at).toLocaleDateString();
+        const isSelected = this.selectedFolders.has(folder.id);
+        
+        return `
+            <div class="folder-card card ${isSelected ? 'selected' : ''}" data-folder-id="${folder.id}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="d-flex align-items-center">
+                            <input type="checkbox" class="form-check-input folder-checkbox me-2" 
+                                   ${isSelected ? 'checked' : ''} 
+                                   onchange="screenshotManager.toggleFolderSelection(${folder.id})">
+                            <div>
+                                <h6 class="card-title mb-1">${this.escapeHtml(folder.name)}</h6>
+                                <small class="text-muted">${createdDate}</small>
+                            </div>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" onclick="screenshotManager.toggleImages(${folder.id})">
+                                <i class="bi bi-images"></i> 
+                                ${folder.image_count} 
+                                <span class="badge bg-primary image-count-badge">${folder.image_count}</span>
+                            </button>
+                            <button class="btn btn-outline-danger" onclick="screenshotManager.deleteFolder(${folder.id})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="images-${folder.id}" class="collapse">
+                        <div class="images-grid">
+                            ${folder.images.map(image => `
+                                <img src="/uploads/${folder.path.split('/').pop()}/${image.filename}" 
+                                     alt="${this.escapeHtml(image.original_filename)}"
+                                     class="image-thumbnail"
+                                     onclick="screenshotManager.showImageModal('${image.filename}', '${this.escapeHtml(image.original_filename)}', '${folder.path.split('/').pop()}')"
+                                     title="${this.escapeHtml(image.original_filename)}">
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    toggleImages(folderId) {
+        const imagesDiv = document.getElementById(`images-${folderId}`);
+        const collapse = new bootstrap.Collapse(imagesDiv, {
+            toggle: true
+        });
+    }
+
+    showImageModal(filename, originalFilename, folderPath) {
+        const modal = new bootstrap.Modal(document.getElementById('imageModal'));
+        const modalImage = document.getElementById('modalImage');
+        const modalTitle = document.getElementById('imageModalTitle');
+        
+        modalImage.src = `/uploads/${folderPath}/${filename}`;
+        modalTitle.textContent = originalFilename;
+        modal.show();
+    }
+
+    toggleFolderSelection(folderId) {
+        if (this.selectedFolders.has(folderId)) {
+            this.selectedFolders.delete(folderId);
+        } else {
+            this.selectedFolders.add(folderId);
+        }
+        
+        this.updateFolderSelection(folderId);
+        this.updateSelectAllButton();
+        this.updateDeleteSelectedButton();
+    }
+
+    updateFolderSelection(folderId) {
+        const folderCard = document.querySelector(`[data-folder-id="${folderId}"]`);
+        const checkbox = folderCard.querySelector('.folder-checkbox');
+        
+        if (this.selectedFolders.has(folderId)) {
+            folderCard.classList.add('selected');
+            checkbox.checked = true;
+        } else {
+            folderCard.classList.remove('selected');
+            checkbox.checked = false;
+        }
+    }
+
+    toggleSelectAll() {
+        const allSelected = this.selectedFolders.size === this.folders.length;
+        
+        if (allSelected) {
+            this.selectedFolders.clear();
+        } else {
+            this.folders.forEach(folder => this.selectedFolders.add(folder.id));
+        }
+        
+        this.renderFolders();
+        this.updateDeleteSelectedButton();
+    }
+
+    updateSelectAllButton() {
+        const selectAllBtn = document.getElementById('selectAllBtn');
+        const allSelected = this.selectedFolders.size === this.folders.length && this.folders.length > 0;
+        
+        if (allSelected) {
+            selectAllBtn.innerHTML = '<i class="bi bi-check-square-fill"></i> Deselect All';
+        } else {
+            selectAllBtn.innerHTML = '<i class="bi bi-check-square"></i> Select All';
+        }
+    }
+
+    updateDeleteSelectedButton() {
+        const deleteBtn = document.getElementById('deleteSelectedBtn');
+        deleteBtn.style.display = this.selectedFolders.size > 0 ? 'inline-block' : 'none';
+    }
+
+    deleteFolder(folderId) {
+        this.showDeleteModal(`Are you sure you want to delete this folder and all its images?`, () => {
+            this.performDeleteFolder(folderId);
+        });
+    }
+
+    deleteSelected() {
+        if (this.selectedFolders.size === 0) return;
+        
+        const count = this.selectedFolders.size;
+        this.showDeleteModal(`Are you sure you want to delete ${count} selected folder${count > 1 ? 's' : ''} and all their images?`, () => {
+            this.performDeleteSelected();
+        });
+    }
+
+    showDeleteModal(message, onConfirm) {
+        const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+        const modalText = document.getElementById('deleteModalText');
+        const confirmBtn = document.getElementById('confirmDeleteBtn');
+        
+        modalText.textContent = message;
+        
+        // Remove existing event listeners
+        confirmBtn.replaceWith(confirmBtn.cloneNode(true));
+        const newConfirmBtn = document.getElementById('confirmDeleteBtn');
+        
+        newConfirmBtn.onclick = () => {
+            modal.hide();
+            onConfirm();
+        };
+        
+        modal.show();
+    }
+
+    async performDeleteFolder(folderId) {
+        try {
+            const response = await fetch(`/api/folders/${folderId}`, {
+                method: 'DELETE'
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                this.showAlert(result.message, 'success');
+                this.selectedFolders.delete(folderId);
+                this.loadFolders();
+            } else {
+                this.showAlert(result.error || 'Delete failed', 'danger');
+            }
+        } catch (error) {
+            console.error('Delete error:', error);
+            this.showAlert('Delete failed: ' + error.message, 'danger');
+        }
+    }
+
+    async performDeleteSelected() {
+        try {
+            const folderIds = Array.from(this.selectedFolders);
+            
+            const response = await fetch('/api/folders/delete-multiple', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ folder_ids: folderIds })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                this.showAlert(result.message, 'success');
+                this.selectedFolders.clear();
+                this.loadFolders();
+            } else {
+                this.showAlert(result.error || 'Delete failed', 'danger');
+            }
+        } catch (error) {
+            console.error('Delete error:', error);
+            this.showAlert('Delete failed: ' + error.message, 'danger');
+        }
+    }
+
+    confirmDelete() {
+        // This method is called by the modal confirm button
+        // The actual deletion logic is handled by the callback set in showDeleteModal
+    }
+
+    showAlert(message, type) {
+        // Remove existing alerts
+        const existingAlerts = document.querySelectorAll('.alert-custom');
+        existingAlerts.forEach(alert => alert.remove());
+        
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show alert-custom`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        // Insert at the top of the container
+        const container = document.querySelector('.container');
+        container.insertBefore(alertDiv, container.firstChild);
+        
+        // Auto-dismiss after 5 seconds
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+}
+
+// Initialize the application
+const screenshotManager = new ScreenshotManager();
+
+// Make it globally available for onclick handlers
+window.screenshotManager = screenshotManager;
